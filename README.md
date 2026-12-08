@@ -51,6 +51,10 @@ number of consecutive rounds solved. The leaderboard counts solved rounds, then 
    A hash that does not match changes nothing, so a mistyped salt can be retried. A matching hash with a wrong
    grid is recorded as wrong and is final.
 
+No command line? Everything works from gnoweb. On the realm's Actions tab, type `Digest(...)` or
+`Verify(...)` into the Expression evaluator. Then the Commit and Reveal forms send the call through a browser
+wallet with Execute.
+
 `Verify(ROUND, "ANSWER")` checks a grid and stores nothing. The rules are public, so it tells you nothing you
 could not check on paper.
 
