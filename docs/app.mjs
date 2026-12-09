@@ -1,0 +1,187 @@
+// Daily Grid browser helper: DOM glue around core.mjs. Storage: localStorage only, key "dailygrid:v1".
+import * as c from "./core.mjs";
+
+const $ = (id) => document.getElementById(id);
+const STORE = "dailygrid:v1";
+let state = null; // { round, n, givens, cells }
+
+function load() {
+  try { return JSON.parse(localStorage.getItem(STORE)) || []; } catch { return []; }
+}
+function save(list) { localStorage.setItem(STORE, JSON.stringify(list)); }
+
+async function query(path, data) {
+  const res = await fetch(c.abciURL(path, data));
+  if (!res.ok) throw new Error("RPC answered HTTP " + res.status);
+  return c.decodeAbci(await res.json());
+}
+
+function draftKey(round) { return "dailygrid:draft:" + round; }
+
+function buildGrid() {
+  const { n, givens } = state;
+  const [br, bc] = c.boxDims(n);
+  const table = $("grid");
+  table.textContent = "";
+  for (let r = 0; r < n; r++) {
+    const tr = document.createElement("tr");
+    for (let col = 0; col < n; col++) {
+      const i = r * n + col;
+      const td = document.createElement("td");
+      if ((col + 1) % bc === 0 && col + 1 < n) td.classList.add("br");
+      if ((r + 1) % br === 0 && r + 1 < n) td.classList.add("bb");
+      td.id = "c" + i;
+      if (givens[i]) {
+        td.classList.add("given");
+        td.textContent = String(givens[i]);
+      } else {
+        const inp = document.createElement("input");
+        inp.inputMode = "numeric";
+        inp.maxLength = 1;
+        inp.setAttribute("aria-label", "row " + (r + 1) + " column " + (col + 1));
+        inp.value = state.cells[i] ? String(state.cells[i]) : "";
+        inp.addEventListener("input", () => {
+          const v = inp.value.replace(/[^1-9]/g, "").slice(-1);
+          inp.value = v && Number(v) <= n ? v : "";
+          state.cells[i] = inp.value ? Number(inp.value) : 0;
+          localStorage.setItem(draftKey(state.round), JSON.stringify(state.cells));
+          paint();
+        });
+        inp.addEventListener("keydown", (e) => move(e, i));
+        td.appendChild(inp);
+      }
+      tr.appendChild(td);
+    }
+    table.appendChild(tr);
+  }
+}
+
+function move(e, i) {
+  const n = state.n;
+  const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -n, ArrowDown: n }[e.key];
+  if (!step) return;
+  e.preventDefault();
+  for (let j = i + step; j >= 0 && j < n * n; j += step) {
+    if (Math.abs(step) === 1 && Math.floor(j / n) !== Math.floor(i / n)) return;
+    const inp = document.querySelector("#c" + j + " input");
+    if (inp) { inp.focus(); return; }
+  }
+}
+
+function paint() {
+  const bad = c.conflicts(state.cells, state.n);
+  for (let i = 0; i < state.n * state.n; i++) $("c" + i).classList.toggle("bad", bad.has(i));
+  $("commit").disabled = true;
+  setMsg("", "");
+}
+
+function setMsg(text, kind) {
+  const m = $("msg");
+  m.textContent = text;
+  m.className = "msg" + (kind ? " " + kind : "");
+}
+
+function onCheck() {
+  const verdict = c.check(state.cells, state.givens, state.n);
+  const addr = $("addr").value.trim();
+  if (verdict !== "correct") { setMsg("Not yet: " + verdict + ".", "bad"); return; }
+  if (!c.isAddress(addr)) { setMsg("The grid is correct. Enter your g1… address to make the commit.", "ok"); return; }
+  setMsg("Correct. Make the commit before " + c.fmtUTC(c.roundEnd(state.round)) + ".", "ok");
+  $("commit").disabled = false;
+}
+
+async function onCommit() {
+  const addr = $("addr").value.trim();
+  if (c.check(state.cells, state.givens, state.n) !== "correct" || !c.isAddress(addr)) return onCheck();
+  const answer = c.canonical(state.cells, state.n);
+  const salt = c.newSalt();
+  const hash = await c.digest(state.round, addr, answer, salt);
+  const list = load().filter((x) => !(x.round === state.round && x.addr === addr));
+  list.push({ round: state.round, addr, answer, salt, hash, at: Math.floor(Date.now() / 1000) });
+  save(list);
+  localStorage.setItem("dailygrid:addr", addr);
+  $("out-round").textContent = String(state.round);
+  $("out-hash").textContent = hash;
+  $("out-link").href = c.commitLink(hash);
+  $("out-cli").textContent = c.gnokeyCommit(hash);
+  $("copy").onclick = () => navigator.clipboard.writeText(
+    "Daily Grid round " + state.round + " · " + addr + "\nanswer: " + answer + "\nsalt: " + salt + "\nhash: " + hash);
+  $("out").hidden = false;
+  renderSaved();
+  $("out").scrollIntoView({ behavior: "smooth" });
+}
+
+function renderSaved() {
+  const list = load().sort((a, b) => b.round - a.round);
+  const box = $("saved");
+  if (!list.length) return;
+  const now = Date.now() / 1000;
+  const ul = document.createElement("ul");
+  ul.className = "saved";
+  for (const x of list) {
+    const li = document.createElement("li");
+    const head = document.createElement("span");
+    head.textContent = "Round " + x.round + " · " + x.addr.slice(0, 8) + "…" + x.addr.slice(-4) + " · ";
+    li.appendChild(head);
+    const a = document.createElement("a");
+    a.target = "_blank";
+    a.rel = "noopener";
+    if (now < c.roundEnd(x.round)) {
+      a.href = c.commitLink(x.hash);
+      a.textContent = "Commit form";
+      li.appendChild(a);
+      li.appendChild(document.createTextNode(" · reveal opens " + c.fmtUTC(c.roundEnd(x.round))));
+    } else if (now < c.roundEnd(x.round) + c.REVEAL_WINDOW) {
+      a.href = c.revealLink(x.round, x.answer, x.salt);
+      a.textContent = "Reveal now";
+      li.appendChild(a);
+      li.appendChild(document.createTextNode(" (until " + c.fmtUTC(c.roundEnd(x.round) + c.REVEAL_WINDOW) + ")"));
+    } else {
+      li.appendChild(document.createTextNode("reveal window closed"));
+    }
+    ul.appendChild(li);
+  }
+  box.textContent = "";
+  box.appendChild(ul);
+}
+
+async function main() {
+  const realm = c.GNOWEB + c.PKG.slice("gno.land".length);
+  $("realm-link").href = realm;
+  renderSaved();
+  try {
+    const k = c.parseQevalInt(await query("vm/qeval", c.PKG + ".CurrentRound()"));
+    if (k < 0) throw new Error("no round is open yet");
+    const p = c.parseRound(await query("vm/qrender", c.PKG + ":round/" + k));
+    if (p.round !== k) throw new Error("round page mismatch");
+    let cells = p.givens.slice();
+    try {
+      const d = JSON.parse(localStorage.getItem(draftKey(k)));
+      if (Array.isArray(d) && d.length === cells.length) cells = cells.map((g, i) => g || (Number(d[i]) | 0));
+    } catch { /* no draft */ }
+    state = { round: k, n: p.n, givens: p.givens, cells };
+    $("status").textContent = "Round " + k + " · " + p.n + "x" + p.n + " · opened " + c.fmtUTC(c.roundStart(k)) +
+      " · commits close " + c.fmtUTC(c.roundEnd(k)) + ".";
+    $("addr").value = localStorage.getItem("dailygrid:addr") || "";
+    buildGrid();
+    paint();
+    $("play").hidden = false;
+    $("check").onclick = onCheck;
+    $("commit").onclick = onCommit;
+    $("addr").addEventListener("input", () => { $("commit").disabled = true; });
+    $("clear").onclick = () => {
+      state.cells = state.givens.slice();
+      localStorage.removeItem(draftKey(k));
+      buildGrid();
+      paint();
+    };
+  } catch (e) {
+    $("status").textContent = "Could not load the round from the onyx RPC (" + e.message + "). The realm page still works: ";
+    const a = document.createElement("a");
+    a.href = realm;
+    a.textContent = "open it in gnoweb";
+    $("status").appendChild(a);
+  }
+}
+
+main();

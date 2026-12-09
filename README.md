@@ -4,7 +4,8 @@ A sudoku a day that the chain judges without knowing the answer.
 
 Live on the Gno.land testnet (onyx-1):
 
-- Play: https://onyx.testnets.gno.land/r/g1m6zyuge40ydvcgdh43s2tv0nktkq4er8typtjv/dailygrid
+- Play in the browser: https://charliemorrison.dev/daily-grid/ (fill the grid, get your commit hash and a pre-filled gnoweb form)
+- Realm page: https://onyx.testnets.gno.land/r/g1m6zyuge40ydvcgdh43s2tv0nktkq4er8typtjv/dailygrid
 - Realm: `gno.land/r/g1m6zyuge40ydvcgdh43s2tv0nktkq4er8typtjv/dailygrid`
 - Reusable validator package: `gno.land/p/g1m6zyuge40ydvcgdh43s2tv0nktkq4er8typtjv/gridcheck`
 
@@ -27,6 +28,14 @@ One round per UTC day. Rank inside a round is the order of commit time among cor
 number of consecutive rounds solved. The leaderboard counts solved rounds, then the best streak.
 
 ## How to play
+
+The easy way is the browser page, https://charliemorrison.dev/daily-grid/. It loads today's round from the onyx
+RPC, checks your grid with the same rules as the realm, makes a random salt and the commit hash in your browser,
+and links to the gnoweb Commit form with the hash already filled in. It keeps the salt and answer in your
+browser, and after the round closes it shows a Reveal link with round, answer and salt filled in. Nothing is sent
+anywhere until you press Execute in gnoweb. Keep a copy of the salt: without it you cannot reveal.
+
+By hand:
 
 1. Open the page and solve today's grid (6x6 on even rounds, 9x9 on odd ones).
 2. Pick a salt you keep to yourself, then hash your answer:
@@ -71,14 +80,21 @@ Pages: `:round/<k>` lists a round's solvers in commit order, `:player/<address>`
   consistent and has exactly one solution. The generator seed is private, because the answers follow from it.
 - `tools/mutants_dailygrid.py` is a mutation check. It breaks the realm in 17 specific ways, one at a time, and each
   broken copy must fail the tests.
+- `docs/` is the browser page (GitHub Pages): `core.mjs` holds the logic (grid parsing, the gridcheck rules,
+  canonical answer, `Digest`, links), `app.mjs` the page, `core.test.mjs` the tests. No build step, no
+  dependencies, no third-party scripts. `tools/mutants_page.py` breaks `core.mjs` in 15 ways.
 
 ```
 cd src && gno test ./p/gridcheck/ ./r/dailygrid/
 python3 tools/make_book.py --check-only
 python3 tools/mutants_dailygrid.py        # 17/17 mutants must fail the tests
+node --test docs/                         # browser page logic
+python3 tools/mutants_page.py             # 15/15 page mutants must fail the tests
 ```
 
 Measured: `gno test` ok for both packages (14 realm tests, 08.12.2026); 17/17 realm mutants red (08.12) and 6/6 gridcheck mutants red (07.12).
+Browser page (09.12): 13/13 tests, 15/15 mutants red; the page's `digest` equals the realm's `Digest` read from
+onyx-1 for the same input.
 
 ## Limits, stated plainly
 
@@ -87,8 +103,10 @@ Measured: `gno test` ok for both packages (14 realm tests, 08.12.2026); 17/17 re
   player's answer from the chain. Streaks reward coming back every day more than speed.
 - The author knows every answer, because the author made the puzzles. The author's address
   (`g1m6zy…ptjv`) is blocked from committing. A separate test key that belongs to the author,
-  `g1q3c7khympcu9ududzgvc685hgst2yq4arxke0v`, committed round 0 on 08.12.2026 to prove the commit-reveal loop on
-  the live chain. It is not a player, and any leaderboard row it gets is ours.
+  `g1q3c7khympcu9ududzgvc685hgst2yq4arxke0v`, committed round 0 on 08.12.2026 and revealed it on 09.12 («correct»)
+  to prove the commit-reveal loop on the live chain. On 09.12 it committed round 1 with a hash made by the browser
+  page, so the reveal on 10.12 checks the page against the realm. It is not a player, and any leaderboard row it
+  gets is ours.
 - Gas: a first commit in a round used about 9.5M gas on onyx-1, so ask for 20M.
 - The book runs to 31.12.2026. After that, rounds have no puzzle until the author adds more.
 

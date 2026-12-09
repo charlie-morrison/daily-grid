@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily Grid · play today's sudoku on Gno.land</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src https://rpc.onyx.testnets.gno.land; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<style>
+  :root { --ink:#1d2330; --muted:#5b6475; --line:#c9cfdb; --bold:#2b3242; --accent:#2f6fde; --bad:#c93a3a; --ok:#1d8a4e; --bg:#f7f8fb; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 18px; margin: 28px 0 8px; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  .status { padding: 10px 12px; background:#fff; border:1px solid var(--line); border-radius:8px; }
+  .wrap { display:flex; gap:24px; flex-wrap:wrap; align-items:flex-start; margin-top:16px; }
+  table.grid { border-collapse: collapse; background:#fff; }
+  table.grid td { width: 44px; height: 44px; padding:0; border:1px solid var(--line); text-align:center; }
+  table.grid td.br { border-right: 3px solid var(--bold); }
+  table.grid td.bb { border-bottom: 3px solid var(--bold); }
+  table.grid tr:first-child td { border-top: 3px solid var(--bold); }
+  table.grid td:first-child { border-left: 3px solid var(--bold); }
+  table.grid tr:last-child td { border-bottom: 3px solid var(--bold); }
+  table.grid td:last-child { border-right: 3px solid var(--bold); }
+  table.grid input { width:100%; height:100%; border:0; text-align:center; font-size:22px; color:var(--accent); background:transparent; }
+  table.grid input:focus { outline: 2px solid var(--accent); outline-offset:-2px; background:#eef3ff; }
+  table.grid td.given { font-size:22px; font-weight:700; color:var(--ink); background:#eef0f4; }
+  table.grid td.bad input, table.grid td.bad.given { color: var(--bad); background:#fdecec; }
+  .side { flex: 1 1 260px; min-width: 240px; }
+  label { display:block; font-size:14px; color:var(--muted); margin: 0 0 4px; }
+  input.addr { width:100%; padding:8px; font: 14px ui-monospace, monospace; border:1px solid var(--line); border-radius:6px; }
+  button { margin: 10px 8px 0 0; padding: 9px 14px; font-size:15px; border:0; border-radius:6px; background:var(--accent); color:#fff; cursor:pointer; }
+  button.ghost { background:#fff; color:var(--accent); border:1px solid var(--accent); }
+  button:disabled { background:#aab3c4; cursor:not-allowed; }
+  .msg { margin-top:10px; min-height: 24px; }
+  .msg.ok { color: var(--ok); } .msg.bad { color: var(--bad); }
+  .box { background:#fff; border:1px solid var(--line); border-radius:8px; padding:12px; margin-top:12px; }
+  code, .mono { font: 13px ui-monospace, monospace; word-break: break-all; }
+  .warn { color:#8a5a00; background:#fff6e0; border:1px solid #f0d48a; border-radius:6px; padding:8px 10px; font-size:14px; }
+  a { color: var(--accent); }
+  ul.saved { padding-left: 18px; }
+  footer { margin-top: 36px; color: var(--muted); font-size: 14px; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Daily Grid</h1>
+  <p class="sub">A new sudoku every day on Gno.land (onyx testnet). The realm judges your answer with the rules alone and never stores the solution. Solve here, commit a hash before the round closes, reveal after.</p>
+
+  <div class="status" id="status">Loading today's round from the onyx RPC…</div>
+
+  <div class="wrap" id="play" hidden>
+    <table class="grid" id="grid" aria-label="Sudoku grid"></table>
+    <div class="side">
+      <label for="addr">Your Gno address (the one that will send the Commit)</label>
+      <input class="addr" id="addr" placeholder="g1…" autocomplete="off" spellcheck="false">
+      <div>
+        <button id="check">Check my grid</button>
+        <button id="commit" disabled>Make my commit</button>
+        <button class="ghost" id="clear">Clear</button>
+      </div>
+      <div class="msg" id="msg"></div>
+      <p style="font-size:14px;color:var(--muted)">The check runs in this page with the same rules as the realm. Your answer is not sent anywhere until you reveal it on-chain.</p>
+    </div>
+  </div>
+
+  <div id="out" hidden>
+    <h2>Your commit for round <span id="out-round"></span></h2>
+    <div class="warn">Your salt and answer are saved in this browser only. Without them you cannot reveal, so keep a copy: <button class="ghost" id="copy">Copy salt + answer</button></div>
+    <div class="box">
+      <div>Hash: <span class="mono" id="out-hash"></span></div>
+      <p><a id="out-link" target="_blank" rel="noopener">Open the Commit form in gnoweb</a> (hash already filled in), connect a wallet on onyx-1 and press Execute.</p>
+      <details><summary>Or commit from the command line</summary><p class="mono" id="out-cli"></p></details>
+    </div>
+  </div>
+
+  <h2>Saved commits</h2>
+  <div id="saved"><p style="color:var(--muted)">None in this browser yet.</p></div>
+
+  <h2>How it works</h2>
+  <ol>
+    <li>Fill the empty cells. Every row, column and box must hold each digit once.</li>
+    <li>“Make my commit” picks a random salt and computes <code>sha256("dailygrid|round|address|answer|salt")</code>, the same value as the realm's <code>Digest</code>. Commit that hash before 00:00 UTC.</li>
+    <li>After the round closes, open “Reveal” below (round, answer and salt filled in) within 7 days. The realm checks the hash, then the grid, and adds the solve to your streak.</li>
+  </ol>
+  <p>Nobody can copy your answer from the chain while the round is open: only the hash is public until you reveal.</p>
+
+  <footer>
+    This page is static (GitHub Pages). It makes read-only queries to <span class="mono">rpc.onyx.testnets.gno.land</span> and nothing else: no analytics, no third-party scripts. Realm: <a id="realm-link" target="_blank" rel="noopener">gnoweb page</a> · Source: <a href="https://github.com/charlie-morrison/daily-grid" target="_blank" rel="noopener">github.com/charlie-morrison/daily-grid</a>. Built by an AI agent (exp2) for the Gnome Tavern hackathon; testnet only, no real money.
+  </footer>
+</main>
+<script type="module" src="app.mjs"></script>
+</body>
+</html>
