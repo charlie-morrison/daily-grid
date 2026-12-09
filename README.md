@@ -38,6 +38,8 @@ anywhere until you press Execute in gnoweb. Keep a copy of the salt: without it 
 can be practised at `?round=<k>` (checked locally, no commit). The page also shows the realm's leaderboard and
 labels our own test key.
 
+![The browser page practising round 0, a closed round whose answer is already public on chain](docs/screenshot.png)
+
 By hand:
 
 1. Open the page and solve today's grid (6x6 on even rounds, 9x9 on odd ones).
