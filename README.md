@@ -31,7 +31,8 @@ number of consecutive rounds solved. The leaderboard counts solved rounds, then 
 
 The easy way is the browser page, https://charliemorrison.dev/daily-grid/. It loads today's round from the onyx
 RPC, checks your grid with the same rules as the realm, makes a random salt and the commit hash in your browser,
-and links to the gnoweb Commit form with the hash already filled in. It keeps the salt and answer in your
+and links to the gnoweb Commit form with the hash already filled in (gnoweb then shows the matching `gnokey`
+command; Execute hands the call to a Gno browser wallet if you have one set up for onyx-1). It keeps the salt and answer in your
 browser, and after the round closes it shows a Reveal link with round, answer and salt filled in. Nothing is sent
 anywhere until you press Execute in gnoweb. Keep a copy of the salt: without it you cannot reveal.
 
