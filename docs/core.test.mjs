@@ -158,3 +158,13 @@ test("round times follow the realm's epoch", () => {
   assert.equal(c.fmtUTC(c.roundEnd(1)), "2026-12-10 00:00 UTC");
   assert.equal(c.fmtUTC(c.roundEnd(0) + c.REVEAL_WINDOW), "2026-12-16 00:00 UTC");
 });
+
+test("roundFromQuery: ?round=<closed> is practice; anything else is the open round", () => {
+  assert.deepEqual(c.roundFromQuery("", 3), { round: 3, practice: false });
+  assert.deepEqual(c.roundFromQuery("?round=0", 3), { round: 0, practice: true });
+  assert.deepEqual(c.roundFromQuery("?x=1&round=2", 3), { round: 2, practice: true });
+  assert.deepEqual(c.roundFromQuery("?round=3", 3), { round: 3, practice: false });
+  assert.deepEqual(c.roundFromQuery("?round=9", 3), { round: 3, practice: false });
+  assert.deepEqual(c.roundFromQuery("?round=1x", 3), { round: 3, practice: false });
+  assert.deepEqual(c.roundFromQuery("?round=-1", 3), { round: 3, practice: false });
+});

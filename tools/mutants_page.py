@@ -25,6 +25,8 @@ MUTANTS = [
     ("reveal answer unencoded", '"$help&func=Reveal&answer=" + encodeURIComponent(answer)', '"$help&func=Reveal&answer=" + answer'),
     ("epoch off by a day", "export const EPOCH = 1796688000;", "export const EPOCH = 1796601600;"),
     ("qeval sign dropped", r"/^\((-?\d+) int\)/", r"/^\((\d+) int\)/"),
+    ("open round practisable", "if (k >= current) return", "if (k > current) return"),
+    ("practice flag lost", "return { round: k, practice: true };", "return { round: k, practice: false };"),
 ]
 
 

@@ -22,6 +22,16 @@ export function boxDims(n) {
 }
 
 export const roundStart = (k) => EPOCH + k * PERIOD;
+
+// roundFromQuery reads "?round=<k>" to practise a closed round. A missing, malformed or not-yet-closed round
+// means the open round, so a link can never point a commit at the wrong round.
+export function roundFromQuery(search, current) {
+  const m = /[?&]round=(\d{1,4})(?:&|$)/.exec(search || "");
+  if (!m) return { round: current, practice: false };
+  const k = Number(m[1]);
+  if (k >= current) return { round: current, practice: false };
+  return { round: k, practice: true };
+}
 export const roundEnd = (k) => roundStart(k) + PERIOD;
 
 // parseRound reads the markdown the realm renders for ":round/<k>": header, size and the first fenced grid.

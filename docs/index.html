@@ -41,6 +41,9 @@
   a { color: var(--accent); }
   ul.saved { padding-left: 18px; }
   footer { margin-top: 36px; color: var(--muted); font-size: 14px; }
+  nav.rounds { margin-top:8px; font-size:14px; color:var(--muted); }
+  nav.rounds a { margin-left:8px; }
+  nav.rounds a.here { font-weight:700; color:var(--ink); text-decoration:none; }
   [hidden] { display:none !important; }
 </style>
 </head>
@@ -50,6 +53,7 @@
   <p class="sub">A new sudoku every day on Gno.land (onyx testnet). The realm judges your answer with the rules alone and never stores the solution. Solve here, commit a hash before the round closes, reveal after.</p>
 
   <div class="status" id="status">Loading today's round from the onyx RPC…</div>
+  <nav class="rounds" id="rounds" aria-label="Rounds"><span>Rounds:</span></nav>
 
   <div class="wrap" id="play" hidden>
     <table class="grid" id="grid" aria-label="Sudoku grid"></table>

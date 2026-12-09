@@ -3,7 +3,7 @@ import * as c from "./core.mjs";
 
 const $ = (id) => document.getElementById(id);
 const STORE = "dailygrid:v1";
-let state = null; // { round, n, givens, cells }
+let state = null; // { round, n, givens, cells, practice }
 
 function load() {
   try { return JSON.parse(localStorage.getItem(STORE)) || []; } catch { return []; }
@@ -85,6 +85,10 @@ function onCheck() {
   const verdict = c.check(state.cells, state.givens, state.n);
   const addr = $("addr").value.trim();
   if (verdict !== "correct") { setMsg("Not yet: " + verdict + ".", "bad"); return; }
+  if (state.practice) {
+    setMsg("Correct. Round " + state.round + " is closed, so this was practice; commits go to today's round.", "ok");
+    return;
+  }
   if (!c.isAddress(addr)) { setMsg("The grid is correct. Enter your g1… address to make the commit.", "ok"); return; }
   setMsg("Correct. Make the commit before " + c.fmtUTC(c.roundEnd(state.round)) + ".", "ok");
   $("commit").disabled = false;
@@ -92,7 +96,7 @@ function onCheck() {
 
 async function onCommit() {
   const addr = $("addr").value.trim();
-  if (c.check(state.cells, state.givens, state.n) !== "correct" || !c.isAddress(addr)) return onCheck();
+  if (state.practice || c.check(state.cells, state.givens, state.n) !== "correct" || !c.isAddress(addr)) return onCheck();
   const answer = c.canonical(state.cells, state.n);
   const salt = c.newSalt();
   const hash = await c.digest(state.round, addr, answer, salt);
@@ -152,16 +156,29 @@ async function main() {
   try {
     const k = c.parseQevalInt(await query("vm/qeval", c.PKG + ".CurrentRound()"));
     if (k < 0) throw new Error("no round is open yet");
-    const p = c.parseRound(await query("vm/qrender", c.PKG + ":round/" + k));
-    if (p.round !== k) throw new Error("round page mismatch");
+    const pick = c.roundFromQuery(location.search, k);
+    const p = c.parseRound(await query("vm/qrender", c.PKG + ":round/" + pick.round));
+    if (p.round !== pick.round) throw new Error("round page mismatch");
     let cells = p.givens.slice();
     try {
-      const d = JSON.parse(localStorage.getItem(draftKey(k)));
+      const d = JSON.parse(localStorage.getItem(draftKey(p.round)));
       if (Array.isArray(d) && d.length === cells.length) cells = cells.map((g, i) => g || (Number(d[i]) | 0));
     } catch { /* no draft */ }
-    state = { round: k, n: p.n, givens: p.givens, cells };
-    $("status").textContent = "Round " + k + " · " + p.n + "x" + p.n + " · opened " + c.fmtUTC(c.roundStart(k)) +
-      " · commits close " + c.fmtUTC(c.roundEnd(k)) + ".";
+    state = { round: p.round, n: p.n, givens: p.givens, cells, practice: pick.practice };
+    $("status").textContent = pick.practice
+      ? "Practice: round " + p.round + " · " + p.n + "x" + p.n + " · closed " + c.fmtUTC(c.roundEnd(p.round)) +
+        ". Commits only go to today's round " + k + "."
+      : "Round " + k + " · " + p.n + "x" + p.n + " · opened " + c.fmtUTC(c.roundStart(k)) +
+        " · commits close " + c.fmtUTC(c.roundEnd(k)) + ".";
+    const nav = $("rounds");
+    for (let j = 0; j <= k; j++) {
+      const a = document.createElement("a");
+      a.href = j === k ? "./" : "?round=" + j;
+      a.textContent = j === k ? "today (" + k + ")" : String(j);
+      if (j === p.round) a.className = "here";
+      nav.appendChild(a);
+    }
+    if (pick.practice) $("commit").hidden = true;
     $("addr").value = localStorage.getItem("dailygrid:addr") || "";
     buildGrid();
     paint();
@@ -171,7 +188,7 @@ async function main() {
     $("addr").addEventListener("input", () => { $("commit").disabled = true; });
     $("clear").onclick = () => {
       state.cells = state.givens.slice();
-      localStorage.removeItem(draftKey(k));
+      localStorage.removeItem(draftKey(state.round));
       buildGrid();
       paint();
     };

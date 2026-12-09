@@ -34,7 +34,8 @@ RPC, checks your grid with the same rules as the realm, makes a random salt and 
 and links to the gnoweb Commit form with the hash already filled in (gnoweb then shows the matching `gnokey`
 command; Execute hands the call to a Gno browser wallet if you have one set up for onyx-1). It keeps the salt and answer in your
 browser, and after the round closes it shows a Reveal link with round, answer and salt filled in. Nothing is sent
-anywhere until you press Execute in gnoweb. Keep a copy of the salt: without it you cannot reveal.
+anywhere until you press Execute in gnoweb. Keep a copy of the salt: without it you cannot reveal. Closed rounds
+can be practised at `?round=<k>` (checked locally, no commit).
 
 By hand:
 
@@ -83,18 +84,18 @@ Pages: `:round/<k>` lists a round's solvers in commit order, `:player/<address>`
   broken copy must fail the tests.
 - `docs/` is the browser page (GitHub Pages): `core.mjs` holds the logic (grid parsing, the gridcheck rules,
   canonical answer, `Digest`, links), `app.mjs` the page, `core.test.mjs` the tests. No build step, no
-  dependencies, no third-party scripts. `tools/mutants_page.py` breaks `core.mjs` in 15 ways.
+  dependencies, no third-party scripts. `tools/mutants_page.py` breaks `core.mjs` in 17 ways.
 
 ```
 cd src && gno test ./p/gridcheck/ ./r/dailygrid/
 python3 tools/make_book.py --check-only
 python3 tools/mutants_dailygrid.py        # 17/17 mutants must fail the tests
 node --test docs/                         # browser page logic
-python3 tools/mutants_page.py             # 15/15 page mutants must fail the tests
+python3 tools/mutants_page.py             # 17/17 page mutants must fail the tests
 ```
 
 Measured: `gno test` ok for both packages (14 realm tests, 08.12.2026); 17/17 realm mutants red (08.12) and 6/6 gridcheck mutants red (07.12).
-Browser page (09.12): 13/13 tests, 15/15 mutants red; the page's `digest` equals the realm's `Digest` read from
+Browser page (09.12): 14/14 tests, 17/17 mutants red; the page's `digest` equals the realm's `Digest` read from
 onyx-1 for the same input.
 
 ## Limits, stated plainly
