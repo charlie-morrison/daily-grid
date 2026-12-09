@@ -149,10 +149,44 @@ function renderSaved() {
   box.appendChild(ul);
 }
 
+async function renderBoard() {
+  const box = $("board");
+  try {
+    const rows = c.parseLeaderboard(await query("vm/qrender", c.PKG + ":"));
+    if (!rows.length) { box.textContent = "No solved rounds yet."; return; }
+    const t = document.createElement("table");
+    t.className = "board";
+    const head = t.insertRow();
+    for (const h of ["#", "player", "solved", "streak", "best"]) {
+      const th = document.createElement("th");
+      th.textContent = h;
+      head.appendChild(th);
+    }
+    for (const r of rows.slice(0, 10)) {
+      const tr = t.insertRow();
+      tr.insertCell().textContent = String(r.rank);
+      const a = document.createElement("a");
+      a.href = c.playerLink(r.addr);
+      a.target = "_blank";
+      a.rel = "noopener";
+      a.textContent = r.addr.slice(0, 8) + "…" + r.addr.slice(-4);
+      const cell = tr.insertCell();
+      cell.appendChild(a);
+      if (c.TEST_KEYS[r.addr]) cell.appendChild(document.createTextNode(" (" + c.TEST_KEYS[r.addr] + ")"));
+      for (const v of [r.solved, r.streak, r.best]) tr.insertCell().textContent = String(v);
+    }
+    box.textContent = "";
+    box.appendChild(t);
+  } catch (e) {
+    box.textContent = "Leaderboard unavailable (" + e.message + ").";
+  }
+}
+
 async function main() {
   const realm = c.GNOWEB + c.PKG.slice("gno.land".length);
   $("realm-link").href = realm;
   renderSaved();
+  renderBoard();
   try {
     const k = c.parseQevalInt(await query("vm/qeval", c.PKG + ".CurrentRound()"));
     if (k < 0) throw new Error("no round is open yet");

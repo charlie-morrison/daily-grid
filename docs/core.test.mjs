@@ -168,3 +168,27 @@ test("roundFromQuery: ?round=<closed> is practice; anything else is the open rou
   assert.deepEqual(c.roundFromQuery("?round=1x", 3), { round: 3, practice: false });
   assert.deepEqual(c.roundFromQuery("?round=-1", 3), { round: 3, practice: false });
 });
+
+// Home-page tail exactly as rendered on onyx-1 (2026-12-09), plus a made-up second row and a footer.
+const HOME_TAIL = `## Leaderboard
+
+| # | player | solved | streak | best |
+|---|---|---|---|---|
+| 1 | [g1q3c7kh…ke0v](/r/g1m6zyuge40ydvcgdh43s2tv0nktkq4er8typtjv/dailygrid:player/g1q3c7khympcu9ududzgvc685hgst2yq4arxke0v) | 1 | 1 | 1 |
+| 2 | [g1m6zyug…ptjv](/r/x:player/g1m6zyuge40ydvcgdh43s2tv0nktkq4er8typtjv) | 4 | 2 | 3 |
+
+---
+| 3 | [after the footer](/r/x:player/g1q3c7khympcu9ududzgvc685hgst2yq4arxke0v) | 9 | 9 | 9 |
+`;
+
+test("parseLeaderboard reads the table rows in order and stops at the footer", () => {
+  const rows = c.parseLeaderboard("# Daily Grid\n\n" + HOME_TAIL);
+  assert.deepEqual(rows, [
+    { rank: 1, addr: ADDR, solved: 1, streak: 1, best: 1 },
+    { rank: 2, addr: "g1m6zyuge40ydvcgdh43s2tv0nktkq4er8typtjv", solved: 4, streak: 2, best: 3 },
+  ]);
+  assert.deepEqual(c.parseLeaderboard("## Leaderboard\n\nNo solved rounds yet.\n"), []);
+  assert.throws(() => c.parseLeaderboard("# nothing"), /no leaderboard/);
+  assert.equal(c.TEST_KEYS[ADDR], "author's test key");
+  assert.ok(c.playerLink(ADDR).endsWith("/dailygrid:player/" + ADDR));
+});

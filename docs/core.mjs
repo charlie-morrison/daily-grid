@@ -58,6 +58,26 @@ export function parseRound(md) {
   return { round: Number(head[1]), n, givens };
 }
 
+// TEST_KEYS are addresses that belong to the author and are disclosed in the README; the page labels their rows.
+export const TEST_KEYS = { g1q3c7khympcu9ududzgvc685hgst2yq4arxke0v: "author's test key" };
+
+// parseLeaderboard reads the "## Leaderboard" table of the realm's home page: rank, address, solved, streak, best.
+export function parseLeaderboard(md) {
+  const i = md.indexOf("## Leaderboard");
+  if (i < 0) throw new Error("no leaderboard section");
+  const rows = [];
+  for (const line of md.slice(i).split("\n").slice(1)) {
+    if (line.startsWith("## ") || line.startsWith("---")) break;
+    const m = line.match(/^\| (\d+) \| \[[^\]]*\]\([^)]*:player\/(g1[02-9ac-hj-np-z]{38})\) \| (\d+) \| (\d+) \| (\d+) \|$/);
+    if (m) rows.push({ rank: +m[1], addr: m[2], solved: +m[3], streak: +m[4], best: +m[5] });
+  }
+  return rows;
+}
+
+export function playerLink(addr) {
+  return GNOWEB + PATH + ":player/" + addr;
+}
+
 // parseInt reads a vm/qeval result such as "(3 int)".
 export function parseQevalInt(s) {
   const m = String(s).trim().match(/^\((-?\d+) int\)/);

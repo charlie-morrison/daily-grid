@@ -44,6 +44,9 @@
   nav.rounds { margin-top:8px; font-size:14px; color:var(--muted); }
   nav.rounds a { margin-left:8px; }
   nav.rounds a.here { font-weight:700; color:var(--ink); text-decoration:none; }
+  table.board { border-collapse: collapse; background:#fff; font-size:15px; color:var(--ink); }
+  table.board th, table.board td { border:1px solid var(--line); padding:6px 10px; text-align:left; }
+  table.board th { background:#eef0f4; font-weight:600; }
   [hidden] { display:none !important; }
 </style>
 </head>
@@ -79,6 +82,9 @@
       <details><summary>Or commit from the command line</summary><p class="mono" id="out-cli"></p></details>
     </div>
   </div>
+
+  <h2>Leaderboard</h2>
+  <div id="board" style="color:var(--muted)">Loading…</div>
 
   <h2>Saved commits</h2>
   <div id="saved"><p style="color:var(--muted)">None in this browser yet.</p></div>

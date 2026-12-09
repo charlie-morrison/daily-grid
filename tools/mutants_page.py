@@ -27,6 +27,8 @@ MUTANTS = [
     ("qeval sign dropped", r"/^\((-?\d+) int\)/", r"/^\((\d+) int\)/"),
     ("open round practisable", "if (k >= current) return", "if (k > current) return"),
     ("practice flag lost", "return { round: k, practice: true };", "return { round: k, practice: false };"),
+    ("leaderboard columns swapped", "solved: +m[3], streak: +m[4]", "solved: +m[4], streak: +m[3]"),
+    ("leaderboard runs past footer", 'if (line.startsWith("## ") || line.startsWith("---")) break;', 'if (line.startsWith("## ")) break;'),
 ]
 
 
