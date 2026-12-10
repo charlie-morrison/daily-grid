@@ -163,14 +163,18 @@ export function revealLink(round, answer, salt) {
     "&salt=" + encodeURIComponent(salt);
 }
 
+// Measured on onyx-1 (10.12.2026): a commit used 9.5-10.2M gas and a 9x9 reveal 18.8M, so 20M was too tight.
+// The fee stays 1 GNOT; the chain minimum is 1ugnot per 1,000 gas (50M gas = 0.05 GNOT).
+export const GAS_WANTED = "50000000";
+
 export function gnokeyCommit(hash, key = "YOUR_KEY") {
   return "gnokey maketx call -pkgpath " + PKG + " -func Commit -args " + hash +
-    " -gas-fee 1000000ugnot -gas-wanted 20000000 -broadcast -chainid onyx-1 -remote " + RPC + ":443 " + key;
+    " -gas-fee 1000000ugnot -gas-wanted " + GAS_WANTED + " -broadcast -chainid onyx-1 -remote " + RPC + ":443 " + key;
 }
 
 export function gnokeyReveal(round, answer, salt, key = "YOUR_KEY") {
   return "gnokey maketx call -pkgpath " + PKG + " -func Reveal -args " + round + " -args " + answer + " -args '" +
-    salt + "' -gas-fee 1000000ugnot -gas-wanted 20000000 -broadcast -chainid onyx-1 -remote " + RPC + ":443 " + key;
+    salt + "' -gas-fee 1000000ugnot -gas-wanted " + GAS_WANTED + " -broadcast -chainid onyx-1 -remote " + RPC + ":443 " + key;
 }
 
 function hexOf(text) {

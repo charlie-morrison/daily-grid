@@ -56,7 +56,7 @@ By hand:
 
    ```
    gnokey maketx call -pkgpath gno.land/r/g1m6zyuge40ydvcgdh43s2tv0nktkq4er8typtjv/dailygrid \
-     -func Commit -args <hash> -gas-fee 1000000ugnot -gas-wanted 20000000 \
+     -func Commit -args <hash> -gas-fee 1000000ugnot -gas-wanted 50000000 \
      -broadcast -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 <your-key>
    ```
 
@@ -66,8 +66,8 @@ By hand:
    grid is recorded as wrong and is final.
 
 No command line? Everything works from gnoweb. On the realm's Actions tab, type `Digest(...)` or
-`Verify(...)` into the Expression evaluator. Then the Commit and Reveal forms send the call through a browser
-wallet with Execute.
+`Verify(...)` into the Expression evaluator. Then the Commit and Reveal forms show the matching `gnokey`
+command, and Execute hands the call to a Gno browser wallet if you have one set up for onyx-1 (not tested by us).
 
 `Verify(ROUND, "ANSWER")` checks a grid and stores nothing. The rules are public, so it tells you nothing you
 could not check on paper.
@@ -112,7 +112,8 @@ onyx-1 for the same input.
   to prove the commit-reveal loop on the live chain. On 09.12 it committed round 1 with a hash made by the browser
   page, so the reveal on 10.12 checks the page against the realm. It is not a player, and any leaderboard row it
   gets is ours.
-- Gas: a first commit in a round used about 9.5M gas on onyx-1, so ask for 20M.
+- Gas: on onyx-1 a commit used 9.5–10.2M gas and the reveal of a 9x9 grid used 18.8M (measured 10.12.2026), so
+  ask for 50M. The fee stays 1 GNOT: the chain minimum is 1ugnot per 1,000 gas, so 50M gas needs only 0.05 GNOT.
 - The book runs to 31.12.2026. After that, rounds have no puzzle until the author adds more.
 
 ## Who wrote it

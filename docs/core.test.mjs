@@ -141,6 +141,16 @@ test("links open the gnoweb forms pre-filled; commands target onyx-1", () => {
   assert.match(c.gnokeyReveal(3, "12/34", "s", "me"), /-func Reveal -args 3 -args 12\/34 -args 's' .* me$/);
 });
 
+test("commands ask for enough gas: a 9x9 reveal used 18.8M on onyx-1 (2026-12-10)", () => {
+  const measuredWorst = 18_849_726;
+  for (const cmd of [c.gnokeyCommit("ab".repeat(32), "me"), c.gnokeyReveal(1, "12/34", "s", "me")]) {
+    const m = cmd.match(/-gas-wanted (\d+) /);
+    assert.ok(m, cmd);
+    assert.ok(Number(m[1]) >= 2 * measuredWorst, cmd);
+    assert.match(cmd, / -gas-fee 1000000ugnot /);
+  }
+});
+
 test("abciURL hex-encodes the query and decodeAbci reads Data or the error", () => {
   assert.equal(c.abciURL("vm/qeval", "p.F()"), c.RPC + "/abci_query?path=%22vm/qeval%22&data=0x702e46282" + "9");
   const ok = { result: { response: { ResponseBase: { Error: null, Data: btoa("(3 int)"), Log: "" } } } };

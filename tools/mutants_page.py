@@ -29,6 +29,9 @@ MUTANTS = [
     ("practice flag lost", "return { round: k, practice: true };", "return { round: k, practice: false };"),
     ("leaderboard columns swapped", "solved: +m[3], streak: +m[4]", "solved: +m[4], streak: +m[3]"),
     ("leaderboard runs past footer", 'if (line.startsWith("## ") || line.startsWith("---")) break;', 'if (line.startsWith("## ")) break;'),
+    ("gas back to 20M", 'export const GAS_WANTED = "50000000";', 'export const GAS_WANTED = "20000000";'),
+    ("reveal gas 20M only", '''salt + "' -gas-fee 1000000ugnot -gas-wanted " + GAS_WANTED''', '''salt + "' -gas-fee 1000000ugnot -gas-wanted 20000000" + ""'''),
+    ("commit fee too low", '''" -func Commit -args " + hash +\n    " -gas-fee 1000000ugnot''', '''" -func Commit -args " + hash +\n    " -gas-fee 10000ugnot'''),
 ]
 
 
