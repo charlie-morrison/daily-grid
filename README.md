@@ -32,7 +32,7 @@ number of consecutive rounds solved. The leaderboard counts solved rounds, then 
 The easy way is the browser page, https://charliemorrison.dev/daily-grid/. It loads today's round from the onyx
 RPC, checks your grid with the same rules as the realm, makes a random salt and the commit hash in your browser,
 and links to the gnoweb Commit form with the hash already filled in (gnoweb then shows the matching `gnokey`
-command; Execute hands the call to a Gno browser wallet if you have one set up for onyx-1). It keeps the salt and answer in your
+command, and Execute hands the call to a Gno browser wallet; see «Playing from the browser with Adena» below). It keeps the salt and answer in your
 browser, and after the round closes it shows a Reveal link with round, answer and salt filled in. Nothing is sent
 anywhere until you press Execute in gnoweb. Keep a copy of the salt: without it you cannot reveal. Closed rounds
 can be practised at `?round=<k>` (checked locally, no commit). The page also shows the realm's leaderboard and
@@ -67,12 +67,20 @@ By hand:
 
 No command line? Everything works from gnoweb. On the realm's Actions tab, type `Digest(...)` or
 `Verify(...)` into the Expression evaluator. Then the Commit and Reveal forms show the matching `gnokey`
-command, and Execute hands the call to a Gno browser wallet if you have one set up for onyx-1 (not tested by us).
+command, and Execute hands the call to a Gno browser wallet.
 
 `Verify(ROUND, "ANSWER")` checks a grid and stores nothing. The rules are public, so it tells you nothing you
 could not check on paper.
 
 Pages: `:round/<k>` lists a round's solvers in commit order, `:player/<address>` shows one player.
+
+### Playing from the browser with Adena
+
+Tested on 10.12.2026 with Adena 1.23.1 for a Commit: turn on Testnet Mode in Adena and pick the Onyx network. In
+gnoweb, the first Execute asks Adena to connect the site; press Execute again and Adena opens the approval window
+with the call (realm, `Commit`, your hash). Adena estimates the gas and sets the fee itself: the commit cost 0.0116
+GNOT plus a 0.006 GNOT storage deposit, far below the 1 GNOT fee in the gnokey commands. A Reveal through Adena is
+not tested yet.
 
 ## What is in the repo
 
