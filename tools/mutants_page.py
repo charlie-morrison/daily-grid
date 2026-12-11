@@ -31,6 +31,11 @@ MUTANTS = [
     ("leaderboard runs past footer", 'if (line.startsWith("## ") || line.startsWith("---")) break;', 'if (line.startsWith("## ")) break;'),
     ("gas back to 20M", 'export const GAS_WANTED = "50000000";', 'export const GAS_WANTED = "20000000";'),
     ("reveal gas 20M only", '''salt + "' -gas-fee 1000000ugnot -gas-wanted " + GAS_WANTED''', '''salt + "' -gas-fee 1000000ugnot -gas-wanted 20000000" + ""'''),
+    ("rpc: no timeout race", "return Promise.race([work, timeout])", "return work"),
+    ("rpc: stalled request not aborted", "      ctl.abort();\n", ""),
+    ("rpc: no abort signal", "fetchImpl(url, { signal: ctl.signal })", "fetchImpl(url, {})"),
+    ("rpc: HTTP status ignored", 'if (!res.ok) throw new Error("RPC answered HTTP " + res.status);', ""),
+    ("rpc: timeout 10 min", "export const RPC_TIMEOUT_MS = 20000;", "export const RPC_TIMEOUT_MS = 600000;"),
     ("commit fee too low", '''" -func Commit -args " + hash +\n    " -gas-fee 1000000ugnot''', '''" -func Commit -args " + hash +\n    " -gas-fee 10000ugnot'''),
 ]
 

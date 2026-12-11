@@ -10,10 +10,8 @@ function load() {
 }
 function save(list) { localStorage.setItem(STORE, JSON.stringify(list)); }
 
-async function query(path, data) {
-  const res = await fetch(c.abciURL(path, data));
-  if (!res.ok) throw new Error("RPC answered HTTP " + res.status);
-  return c.decodeAbci(await res.json());
+function query(path, data) {
+  return c.rpcQuery(c.abciURL(path, data));
 }
 
 function draftKey(round) { return "dailygrid:draft:" + round; }

@@ -194,6 +194,30 @@ export function decodeAbci(json) {
   return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
 }
 
+// A query gives up after RPC_TIMEOUT_MS. Without a limit a silent node leaves "Loading…" on screen for good and the
+// error text with the gnoweb link never shows (seen 11.12 while onyx answered slowly).
+export const RPC_TIMEOUT_MS = 20000;
+
+// rpcQuery fetches one abci_query URL and decodes it. The race also covers a fetch that ignores the abort signal
+// and a body that never finishes; fetchImpl is a parameter so the tests can stub the network.
+export function rpcQuery(url, fetchImpl = (u, o) => fetch(u, o), ms = RPC_TIMEOUT_MS) {
+  const ctl = new AbortController();
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      ctl.abort();
+      reject(new Error("no answer in " + ms / 1000 + " s"));
+    }, ms);
+  });
+  const work = (async () => {
+    const res = await fetchImpl(url, { signal: ctl.signal });
+    if (!res.ok) throw new Error("RPC answered HTTP " + res.status);
+    return decodeAbci(await res.json());
+  })();
+  work.catch(() => {}); // the side that loses the race must not surface as an unhandled rejection
+  return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
+}
+
 export function fmtUTC(t) {
   return new Date(t * 1000).toISOString().replace("T", " ").slice(0, 16) + " UTC";
 }

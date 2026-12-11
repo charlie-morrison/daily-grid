@@ -202,3 +202,21 @@ test("parseLeaderboard reads the table rows in order and stops at the footer", (
   assert.equal(c.TEST_KEYS[ADDR], "author's test key");
   assert.ok(c.playerLink(ADDR).endsWith("/dailygrid:player/" + ADDR));
 });
+
+test("rpcQuery decodes a good answer, reports HTTP errors and gives up on a silent node", { timeout: 5000 }, async () => {
+  const okJSON = { result: { response: { ResponseBase: { Error: null, Data: btoa("(3 int)"), Log: "" } } } };
+  let seen = null;
+  const good = async (url, opts) => { seen = opts.signal; return { ok: true, json: async () => okJSON }; };
+  assert.equal(await c.rpcQuery("u", good, 1000), "(3 int)");
+  assert.ok(seen && seen.aborted === false, "the request carries an abort signal");
+  await assert.rejects(c.rpcQuery("u", async () => ({ ok: false, status: 503 }), 1000), /RPC answered HTTP 503/);
+  // a node that never answers and a fetch that ignores the signal: the page must still get an error
+  let hungSignal = null;
+  const hung = (url, opts) => { hungSignal = opts.signal; return new Promise(() => {}); };
+  await assert.rejects(c.rpcQuery("u", hung, 30), /: no answer in 0\.03 s$/);
+  assert.ok(hungSignal.aborted, "the stalled request is aborted, not left open");
+  // headers arrive but the body never finishes
+  const slowBody = async () => ({ ok: true, json: () => new Promise(() => {}) });
+  await assert.rejects(c.rpcQuery("u", slowBody, 30), /no answer in/);
+  assert.ok(c.RPC_TIMEOUT_MS >= 5000 && c.RPC_TIMEOUT_MS <= 60000, "timeout is long enough for a slow node, short enough for a person");
+});
