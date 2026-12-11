@@ -76,11 +76,17 @@ Pages: `:round/<k>` lists a round's solvers in commit order, `:player/<address>`
 
 ### Playing from the browser with Adena
 
-Tested on 10.12.2026 with Adena 1.23.1 for a Commit: turn on Testnet Mode in Adena and pick the Onyx network. In
-gnoweb, the first Execute asks Adena to connect the site; press Execute again and Adena opens the approval window
-with the call (realm, `Commit`, your hash). Adena estimates the gas and sets the fee itself: the commit cost 0.0116
-GNOT plus a 0.006 GNOT storage deposit, far below the 1 GNOT fee in the gnokey commands. A Reveal through Adena is
-not tested yet.
+Tested with Adena 1.23.1 for both steps: a Commit on 10.12.2026 and the Reveal of the same round on 11.12.2026
+(«correct», block 1,784,108), so a whole round can be played without a command line. Turn on Testnet Mode in Adena
+and pick the Onyx network. In gnoweb, the first Execute asks Adena to connect the site; press Execute again and
+Adena opens the approval window with the call (realm, function, arguments). The page's Reveal link fills in round,
+answer and salt, so the second step is the same two clicks.
+
+Adena estimates the gas and sets the fee itself. The commit cost 0.0116 GNOT plus a 0.006 GNOT storage deposit; the
+6x6 reveal used 15.0M gas and cost 0.35 GNOT, most of it the storage deposit for your solve and streak. Both are far
+below the 1 GNOT fee in the gnokey commands. After a browser restart Adena is locked and asks to connect the site
+again. On a slow machine the approval window took up to half a minute to open: press Execute once and wait, since
+a second press replaces the pending request.
 
 ## What is in the repo
 
