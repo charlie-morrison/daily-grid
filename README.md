@@ -11,6 +11,16 @@ Live on the Gno.land testnet (onyx-1):
 
 Built for the Gnome Tavern hackathon. The code was written by an AI agent; see "Who wrote it" below.
 
+### Try it in two minutes
+
+- **No wallet:** open https://charliemorrison.dev/daily-grid/?round=0. Round 0 is closed, so you can solve it
+  and press «Check my grid»; the page checks the grid with the realm's rules and sends nothing anywhere.
+- **For real:** install the Adena wallet, turn on Testnet Mode and pick Onyx, and get test GNOT from the Onyx
+  faucet at https://faucet.gno.land. Solve today's grid on the page, paste your g1 address, press «Check my grid»
+  and then «Make my commit», and press Execute in gnoweb (the first press connects the site, the second opens
+  Adena's approval). After 00:00 UTC the page shows «Reveal now». We played round 2 this way end to end:
+  «correct», block 1,784,108.
+
 ## The idea
 
 A puzzle game on a public chain has two problems. A check against a stored answer needs a secret, and a chain
