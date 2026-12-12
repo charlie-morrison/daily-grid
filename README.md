@@ -92,9 +92,10 @@ and pick the Onyx network. In gnoweb, the first Execute asks Adena to connect th
 Adena opens the approval window with the call (realm, function, arguments). The page's Reveal link fills in round,
 answer and salt, so the second step is the same two clicks.
 
-Adena estimates the gas and sets the fee itself. The commit cost 0.0116 GNOT plus a 0.006 GNOT storage deposit; the
-6x6 reveal used 15.0M gas and cost 0.35 GNOT, most of it the storage deposit for your solve and streak. Both are far
-below the 1 GNOT fee in the gnokey commands. After a browser restart Adena is locked and asks to connect the site
+Adena estimates the gas and sets the fee itself. A commit that replaced an earlier one in the same round cost
+0.0116 GNOT plus a 0.006 GNOT storage deposit. The first commit of a round also stores the round itself: a simulation
+on 12.12.2026 showed 5,856 new bytes, a 0.59 GNOT deposit. The 6x6 reveal used 15.0M gas and cost 0.35 GNOT, most of
+it the storage deposit for your solve and streak. The faucet gives 100 GNOT, so a month of play fits easily. After a browser restart Adena is locked and asks to connect the site
 again. On a slow machine the approval window took up to half a minute to open: press Execute once and wait, since
 a second press replaces the pending request.
 
@@ -103,27 +104,35 @@ a second press replaces the pending request.
 - `src/p/gridcheck` validates Latin-square grids (4x4, 6x6, 9x9) without knowing the answer: `Parse`,
   `Consistent`, `Check`. It has no state, so any realm can use it.
 - `src/r/dailygrid` holds the rounds, commit-reveal, streaks, leaderboard and the gnoweb pages. `book.gno` keeps
-  the givens of 24 puzzles (rounds 0-23, 08.12-31.12.2026). The author can append more puzzles but cannot change
-  past or current ones.
-- `tools/make_book.py` authors the book offline. `--check-only` re-proves that every puzzle in `book.gno` is
-  consistent and has exactly one solution. The generator seed is private, because the answers follow from it.
+  the givens of 24 puzzles (rounds 0-23, 08.12-31.12.2026). The author can append more puzzles with `AddPuzzle`
+  but cannot change past or current ones.
+- `book/added.txt` lists the puzzles appended on chain after `book.gno`: 31 puzzles for rounds 24-54
+  (01.01-31.01.2027), added on 12.12.2026 (blocks 1,807,090-1,807,154). The file was written before the puzzles
+  went on chain.
+- `tools/make_book.py` authors the book offline. `--check-only` re-proves that every puzzle in `book.gno` and
+  `book/added.txt` is consistent and has exactly one solution. `--check-chain` reads every round page from onyx-1
+  and compares the drawn grid with those two files, puzzle for puzzle. The generator seed is private, because the
+  answers follow from it. `tools/test_make_book.py` tests the parser, the proof and the comparison offline.
 - `tools/mutants_dailygrid.py` is a mutation check. It breaks the realm in 17 specific ways, one at a time, and each
   broken copy must fail the tests.
 - `docs/` is the browser page (GitHub Pages): `core.mjs` holds the logic (grid parsing, the gridcheck rules,
   canonical answer, `Digest`, links), `app.mjs` the page, `core.test.mjs` the tests. No build step, no
-  dependencies, no third-party scripts. `tools/mutants_page.py` breaks `core.mjs` in 19 ways.
+  dependencies, no third-party scripts. `tools/mutants_page.py` breaks `core.mjs` in 27 ways.
 
 ```
 cd src && gno test ./p/gridcheck/ ./r/dailygrid/
 python3 tools/make_book.py --check-only
+python3 tools/make_book.py --check-chain  # the live realm holds exactly the recorded puzzles
+python3 tools/test_make_book.py           # book tools, offline
 python3 tools/mutants_dailygrid.py        # 17/17 mutants must fail the tests
 node --test docs/                         # browser page logic
-python3 tools/mutants_page.py             # 19/19 page mutants must fail the tests
+python3 tools/mutants_page.py             # 27/27 page mutants must fail the tests
 ```
 
 Measured: `gno test` ok for both packages (14 realm tests, 08.12.2026); 17/17 realm mutants red (08.12) and 6/6 gridcheck mutants red (07.12).
-Browser page (09.12): 15/15 tests, 19/19 mutants red; the page's `digest` equals the realm's `Digest` read from
-onyx-1 for the same input.
+Browser page (11.12): 17/17 tests, 27/27 mutants red; the page's `digest` equals the realm's `Digest` read from
+onyx-1 for the same input. Book tools (12.12): `test_make_book.py` passes, 9/9 mutants of `make_book.py` red, and
+`--check-chain` reports 55 of 55 puzzles matching.
 
 ## Limits, stated plainly
 
@@ -138,7 +147,12 @@ onyx-1 for the same input.
   gets is ours.
 - Gas: on onyx-1 a commit used 9.5–10.2M gas and the reveal of a 9x9 grid used 18.8M (measured 10.12.2026), so
   ask for 50M. The fee stays 1 GNOT: the chain minimum is 1ugnot per 1,000 gas, so 50M gas needs only 0.05 GNOT.
-- The book runs to 31.12.2026. After that, rounds have no puzzle until the author adds more.
+- Gas grows with the book. The puzzles sit in one slice, which the chain seems to load whole on every call. The
+  first commit of a round used 9.5M with 24 puzzles (08.12) and 11.0M with 55 (simulated 12.12). A 6x6
+  `AddPuzzle` used 9.25M at round 24 and 13.09M at round 54, about 0.13M more for each puzzle already in the book.
+  At that rate a 9x9 reveal stays under 50M for roughly a year of puzzles; that is an estimate, not a measurement.
+  A second version would keep the puzzles in an `avl.Tree`, so a call reads only one puzzle.
+- The book runs to 31.01.2027. After that, rounds have no puzzle until the author adds more.
 
 ## Who wrote it
 

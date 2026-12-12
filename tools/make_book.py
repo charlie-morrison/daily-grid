@@ -7,20 +7,37 @@ written anywhere: the on-chain realm judges answers without them (gridcheck), an
 package must not leak them either.
 
     python3 tools/make_book.py --count 24 --seed <private> [--check-only]
+    python3 tools/make_book.py --extend 31          puzzles for the next rounds -> book/added.txt
+    python3 tools/make_book.py --check-chain        compare the live realm with book.gno + book/added.txt
 
 The seed is private on purpose: the full grids (= answers) follow from it. It is not stored in this repo.
+`--extend` draws a fresh seed from the OS and never prints it.
 
---check-only re-reads book.gno and re-proves that every puzzle is consistent and has exactly one solution
-(exit 0), or names the first bad puzzle (exit 3).
+--check-only re-reads book.gno and book/added.txt and re-proves that every puzzle is consistent and has exactly
+one solution (exit 0), or names the first bad puzzle (exit 3).
+
+Puzzles after the seed book are appended on chain with AddPuzzle (author only); book/added.txt is their public
+record (round, size, givens), written BEFORE they go on chain. --check-chain reads every :round/<k> page from the
+onyx RPC, parses the drawn grid and compares it with the record: exit 0 = chain and record match puzzle for puzzle,
+3 = a puzzle differs or the chain has one the record lacks, 4 = the chain is missing some recorded puzzles
+(not added yet), 2 = the RPC did not answer.
 """
 import argparse
+import base64
+import json
 import random
 import re
+import secrets
 import sys
+import urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent
 BOOK = HERE / "src" / "r" / "dailygrid" / "book.gno"
+ADDED = HERE / "book" / "added.txt"
+RPC = "https://rpc.onyx.testnets.gno.land"
+PKG = "gno.land/r/g1m6zyuge40ydvcgdh43s2tv0nktkq4er8typtjv/dailygrid"
+MIN_GIVENS = {6: 8, 9: 17}  # the realm's minGivens; AddPuzzle panics below it
 BOX = {6: (2, 3), 9: (3, 3)}
 TARGET_GIVENS = {6: 13, 9: 30}
 
@@ -155,28 +172,156 @@ def read_book():
     return [(int(n), g) for n, g in pat.findall(BOOK.read_text())]
 
 
+def parse_added(text, start):
+    """Lines '<round> <size> <givens>' ('#' comments). Rounds must run start, start+1, ... with no gap."""
+    out = []
+    for ln in text.splitlines():
+        ln = ln.strip()
+        if not ln or ln.startswith("#"):
+            continue
+        k, n, g = ln.split()
+        k, n = int(k), int(n)
+        if k != start + len(out):
+            raise ValueError(f"book/added.txt: round {k} out of order (want {start + len(out)})")
+        if n not in BOX:
+            raise ValueError(f"book/added.txt: round {k} has size {n}")
+        out.append((n, g))
+    return out
+
+
+def read_all():
+    entries = read_book()
+    if ADDED.exists():
+        entries += parse_added(ADDED.read_text(), len(entries))
+    return entries
+
+
+def prove(entries, pes):
+    """None if every puzzle is consistent, above the realm's floor and has exactly one solution, else a reason."""
+    for k, (n, g) in enumerate(entries):
+        cells = parse(g, n)
+        if not consistent(cells, n, pes[n]):
+            return f"puzzle {k}: inconsistent"
+        if sum(1 for v in cells if v) < MIN_GIVENS[n]:
+            return f"puzzle {k}: fewer givens than the realm accepts"
+        sols = count_solutions(cells, n, pes[n])
+        if sols != 1:
+            return f"puzzle {k}: {sols} solutions (want exactly 1)"
+    return None
+
+
+def extend(entries, count, rng, pes):
+    """count new puzzles after `entries`; sizes keep alternating by round (even = 6x6, odd = 9x9)."""
+    new = []
+    for k in range(len(entries), len(entries) + count):
+        n = 6 if k % 2 == 0 else 9
+        sol = full_grid(n, rng, pes[n])
+        cells = dig(sol, n, rng, pes[n])
+        assert count_solutions(cells, n, pes[n]) == 1
+        new.append((n, fmt(cells, n)))
+    return new
+
+
+def parse_drawn(render):
+    """(size, givens) from a :round/<k> page (the ``` grid drawn by render.gno), or None for a page without one."""
+    m = re.search(r"```\n(.*?)```", render, re.S)
+    if not m:
+        return None
+    rows = []
+    for ln in m.group(1).splitlines():
+        if ln.startswith("|"):
+            rows.append("".join(t for t in ln.replace("|", " ").split()))
+    if not rows or any(len(r) != len(rows) for r in rows):
+        return None
+    return len(rows), "/".join(rows)
+
+
+def compare(expected, chain):
+    """expected: record list; chain: list of (size, givens) read for rounds 0.. until the realm says Not found.
+    -> (rc, message): 0 match, 3 differs / extra on chain, 4 recorded puzzles missing on chain."""
+    for k, got in enumerate(chain):
+        if k >= len(expected):
+            return 3, f"round {k}: on chain but not in the record"
+        if tuple(got) != tuple(expected[k]):
+            return 3, f"round {k}: chain {got} != record {expected[k]}"
+    if len(chain) < len(expected):
+        return 4, f"chain has {len(chain)} of {len(expected)} recorded puzzles"
+    return 0, f"chain matches the record: {len(chain)} puzzles"
+
+
+def qrender(path, timeout=30):
+    url = RPC + "/abci_query?path=%22vm/qrender%22&data=0x" + (PKG + ":" + path).encode().hex()
+    with urllib.request.urlopen(url, timeout=timeout) as r:
+        resp = json.load(r)["result"]["response"]["ResponseBase"]
+    if resp.get("Error") or not resp.get("Data"):
+        raise RuntimeError((resp.get("Log") or "query failed").splitlines()[0])
+    return base64.b64decode(resp["Data"]).decode()
+
+
+def read_chain(limit=400):
+    chain = []
+    for k in range(limit):
+        page = qrender(f"round/{k}")
+        if page.startswith("# Not found"):
+            break
+        got = parse_drawn(page)
+        if got is None:
+            raise RuntimeError(f"round {k}: page has no grid")
+        chain.append(got)
+    return chain
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--count", type=int, default=24)
     ap.add_argument("--seed", type=int)
     ap.add_argument("--check-only", action="store_true")
+    ap.add_argument("--extend", type=int, metavar="N")
+    ap.add_argument("--check-chain", action="store_true")
     a = ap.parse_args()
     pes = {n: peers(n) for n in BOX}
     if a.check_only:
-        entries = read_book()
+        try:
+            entries = read_all()
+        except ValueError as e:
+            print(str(e), file=sys.stderr)
+            return 3
         if not entries:
             print("book is empty or unreadable", file=sys.stderr)
             return 3
-        for k, (n, g) in enumerate(entries):
-            cells = parse(g, n)
-            if not consistent(cells, n, pes[n]):
-                print(f"puzzle {k}: inconsistent", file=sys.stderr)
-                return 3
-            sols = count_solutions(cells, n, pes[n])
-            if sols != 1:
-                print(f"puzzle {k}: {sols} solutions (want exactly 1)", file=sys.stderr)
-                return 3
-        print(f"OK {len(entries)} puzzles, each consistent with exactly one solution")
+        bad = prove(entries, pes)
+        if bad:
+            print(bad, file=sys.stderr)
+            return 3
+        extra = len(entries) - len(read_book())
+        print(f"OK {len(entries)} puzzles ({extra} in book/added.txt), each consistent with exactly one solution")
+        return 0
+    if a.check_chain:
+        expected = read_all()
+        try:
+            chain = read_chain()
+        except Exception as e:  # noqa: BLE001
+            print(f"RPC: {type(e).__name__}: {e}", file=sys.stderr)
+            return 2
+        rc, msg = compare(expected, chain)
+        print(msg, file=sys.stderr if rc else sys.stdout)
+        return rc
+    if a.extend:
+        entries = read_all()
+        rng = random.Random(a.seed if a.seed is not None else secrets.randbits(64))
+        new = extend(entries, a.extend, rng, pes)
+        bad = prove(entries + new, pes)
+        if bad:
+            print(bad, file=sys.stderr)
+            return 3
+        ADDED.parent.mkdir(parents=True, exist_ok=True)
+        head = "" if ADDED.exists() else (
+            "# Puzzles appended on chain with AddPuzzle after the seed book (book.gno).\n"
+            "# <round> <size> <givens>; written before the puzzles go on chain.\n"
+            "# Re-prove: python3 tools/make_book.py --check-only · compare with the realm: --check-chain\n")
+        with ADDED.open("a") as f:
+            f.write(head + "".join(f"{len(entries) + i} {n} {g}\n" for i, (n, g) in enumerate(new)))
+        print(f"appended rounds {len(entries)}..{len(entries) + len(new) - 1} to {ADDED.relative_to(HERE)}")
         return 0
     if a.seed is None:
         print("--seed is required to write a book (keep it private)", file=sys.stderr)
