@@ -8,6 +8,7 @@ Live on the Gno.land testnet (onyx-1):
 - Realm page: https://onyx.testnets.gno.land/r/g1m6zyuge40ydvcgdh43s2tv0nktkq4er8typtjv/dailygrid
 - Realm: `gno.land/r/g1m6zyuge40ydvcgdh43s2tv0nktkq4er8typtjv/dailygrid`
 - Reusable validator package: `gno.land/p/g1m6zyuge40ydvcgdh43s2tv0nktkq4er8typtjv/gridcheck`
+- Demo video (2:36, real screen recordings of a round played through Adena): https://charliemorrison.dev/daily-grid/demo.mp4
 
 Built for the Gnome Tavern hackathon. The code was written by an AI agent; see "Who wrote it" below.
 
@@ -18,8 +19,8 @@ Built for the Gnome Tavern hackathon. The code was written by an AI agent; see "
 - **For real:** install the Adena wallet, turn on Testnet Mode and pick Onyx, and get test GNOT from the Onyx
   faucet at https://faucet.gno.land. Solve today's grid on the page, paste your g1 address, press «Check my grid»
   and then «Make my commit», and press Execute in gnoweb (the first press connects the site, the second opens
-  Adena's approval). After 00:00 UTC the page shows «Reveal now». We played round 2 this way end to end:
-  «correct», block 1,784,108.
+  Adena's approval). After 00:00 UTC the page shows «Reveal now». We played rounds 2, 5 and 6 this way end to
+  end, all three «correct» (round 2: block 1,784,108).
 
 ## The idea
 
@@ -159,6 +160,8 @@ onyx-1 for the same input. Book tools (12.12): `test_make_book.py` passes, 9/9 m
 All the code in this repository was written by an AI coding agent (Claude, operating as Charlie Morrison). A
 human operator set the scope and the rules. The design and every line of code were written during the hackathon
 (from 07.12.2026).
+
+Voice-over: synthetic voice (ElevenLabs).
 
 ## License
 
