@@ -1,11 +1,52 @@
 // Daily Grid browser helper: the pure logic behind docs/index.html, tested by docs/core.test.mjs (node --test).
 //
-// The page solves nothing and sends no answer anywhere. It reads the open round from the onyx RPC (read-only
+// The page solves nothing and sends no answer anywhere. It reads the open round from the RPC of the chosen network (read-only
 // queries), lets you fill the grid, checks it locally with the same rules as p/gridcheck, and computes the
 // commitment exactly like the realm's Digest: hex(sha256("dailygrid|<round>|<address>|<grid>|<salt>")).
 
-export const RPC = "https://rpc.onyx.testnets.gno.land";
-export const GNOWEB = "https://onyx.testnets.gno.land";
+// The same realm path lives on two networks. "?net=mainnet" or "?net=onyx" picks one; anything else means
+// DEFAULT_NET. RPC, GNOWEB and CHAIN_ID are live bindings that useNet() switches before the page reads anything.
+export const NETS = {
+  onyx: { rpc: "https://rpc.onyx.testnets.gno.land", gnoweb: "https://onyx.testnets.gno.land", chainId: "onyx-1",
+    label: "onyx testnet", adena: "Onyx", store: "" },
+  mainnet: { rpc: "https://rpc.gno.land", gnoweb: "https://gno.land", chainId: "gnoland-1",
+    label: "Gno.land mainnet", adena: "Mainnet", store: "mainnet:" },
+};
+export const DEFAULT_NET = "onyx";
+export let NET = DEFAULT_NET;
+export let RPC = NETS[NET].rpc;
+export let GNOWEB = NETS[NET].gnoweb;
+export let CHAIN_ID = NETS[NET].chainId;
+
+const hasNet = (name) => Object.prototype.hasOwnProperty.call(NETS, name);
+
+// netFromQuery reads "?net=<name>". An unknown or missing name gives DEFAULT_NET, never a guess.
+export function netFromQuery(search) {
+  const m = /[?&]net=([a-z]+)(?:&|$)/.exec(search || "");
+  return m && hasNet(m[1]) ? m[1] : DEFAULT_NET;
+}
+
+export function useNet(name) {
+  if (!hasNet(name)) throw new Error("unknown network " + name);
+  NET = name;
+  RPC = NETS[name].rpc;
+  GNOWEB = NETS[name].gnoweb;
+  CHAIN_ID = NETS[name].chainId;
+}
+
+// storeKey keeps each network's saved commits, drafts and address apart. Onyx keeps the original keys
+// ("dailygrid:v1", ...), so commits saved before the switch still show up.
+export function storeKey(base) {
+  return "dailygrid:" + NETS[NET].store + base;
+}
+
+// pageLink links to round k (or today's round when k is null) on the current network.
+export function pageLink(k) {
+  const net = NET === DEFAULT_NET ? "" : "net=" + NET;
+  if (k === null) return net ? "?" + net : "./";
+  return "?round=" + k + (net ? "&" + net : "");
+}
+
 export const PKG = "gno.land/r/g1m6zyuge40ydvcgdh43s2tv0nktkq4er8typtjv/dailygrid";
 export const EPOCH = 1796688000; // 2026-12-08 00:00:00 UTC, start of round 0 (same constant as the realm)
 export const PERIOD = 86400;
@@ -169,12 +210,12 @@ export const GAS_WANTED = "50000000";
 
 export function gnokeyCommit(hash, key = "YOUR_KEY") {
   return "gnokey maketx call -pkgpath " + PKG + " -func Commit -args " + hash +
-    " -gas-fee 1000000ugnot -gas-wanted " + GAS_WANTED + " -broadcast -chainid onyx-1 -remote " + RPC + ":443 " + key;
+    " -gas-fee 1000000ugnot -gas-wanted " + GAS_WANTED + " -broadcast -chainid " + CHAIN_ID + " -remote " + RPC + ":443 " + key;
 }
 
 export function gnokeyReveal(round, answer, salt, key = "YOUR_KEY") {
   return "gnokey maketx call -pkgpath " + PKG + " -func Reveal -args " + round + " -args " + answer + " -args '" +
-    salt + "' -gas-fee 1000000ugnot -gas-wanted " + GAS_WANTED + " -broadcast -chainid onyx-1 -remote " + RPC + ":443 " + key;
+    salt + "' -gas-fee 1000000ugnot -gas-wanted " + GAS_WANTED + " -broadcast -chainid " + CHAIN_ID + " -remote " + RPC + ":443 " + key;
 }
 
 function hexOf(text) {

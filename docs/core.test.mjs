@@ -220,3 +220,41 @@ test("rpcQuery decodes a good answer, reports HTTP errors and gives up on a sile
   await assert.rejects(c.rpcQuery("u", slowBody, 30), /no answer in/);
   assert.ok(c.RPC_TIMEOUT_MS >= 5000 && c.RPC_TIMEOUT_MS <= 60000, "timeout is long enough for a slow node, short enough for a person");
 });
+
+test("network: ?net= picks a known network only, anything else is the default", () => {
+  assert.equal(c.DEFAULT_NET, "onyx");
+  assert.equal(c.netFromQuery(""), "onyx");
+  assert.equal(c.netFromQuery("?net=mainnet"), "mainnet");
+  assert.equal(c.netFromQuery("?round=3&net=mainnet"), "mainnet");
+  assert.equal(c.netFromQuery("?net=onyx&round=3"), "onyx");
+  for (const bad of ["?net=Mainnet", "?net=main", "?net=mainnetx", "?xnet=mainnet&", "?net="]) {
+    assert.equal(c.netFromQuery(bad), "onyx", bad);
+  }
+  assert.throws(() => c.useNet("testnet"), /unknown network/);
+  assert.equal(c.NET, "onyx");
+});
+
+test("network: mainnet switches RPC, gnoweb, chain id, storage keys and links; onyx keeps the old keys", () => {
+  try {
+    c.useNet("mainnet");
+    assert.equal(c.RPC, "https://rpc.gno.land");
+    assert.ok(c.abciURL("vm/qrender", c.PKG + ":").startsWith("https://rpc.gno.land/abci_query?"));
+    assert.ok(c.commitLink("ab").startsWith("https://gno.land/r/g1m6zyuge40ydvcgdh43s2tv0nktkq4er8typtjv/dailygrid$help"));
+    assert.match(c.gnokeyCommit("ab"), / -chainid gnoland-1 -remote https:\/\/rpc\.gno\.land:443 YOUR_KEY$/);
+    assert.match(c.gnokeyReveal(3, "a/b", "s"), / -chainid gnoland-1 -remote https:\/\/rpc\.gno\.land:443 YOUR_KEY$/);
+    assert.equal(c.storeKey("v1"), "dailygrid:mainnet:v1");
+    assert.equal(c.storeKey("draft:4"), "dailygrid:mainnet:draft:4");
+    assert.equal(c.pageLink(3), "?round=3&net=mainnet");
+    assert.equal(c.pageLink(null), "?net=mainnet");
+    assert.equal(c.roundFromQuery(c.pageLink(3), 9).round, 3);
+  } finally {
+    c.useNet("onyx");
+  }
+  assert.equal(c.RPC, "https://rpc.onyx.testnets.gno.land");
+  assert.ok(c.commitLink("ab").startsWith("https://onyx.testnets.gno.land/r/"));
+  assert.match(c.gnokeyCommit("ab"), / -chainid onyx-1 -remote https:\/\/rpc\.onyx\.testnets\.gno\.land:443 YOUR_KEY$/);
+  assert.equal(c.storeKey("v1"), "dailygrid:v1");
+  assert.equal(c.storeKey("addr"), "dailygrid:addr");
+  assert.equal(c.pageLink(3), "?round=3");
+  assert.equal(c.pageLink(null), "./");
+});

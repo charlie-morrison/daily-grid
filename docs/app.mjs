@@ -1,8 +1,10 @@
-// Daily Grid browser helper: DOM glue around core.mjs. Storage: localStorage only, key "dailygrid:v1".
+// Daily Grid browser helper: DOM glue around core.mjs. Storage: localStorage only, keys from c.storeKey()
+// ("dailygrid:v1" on onyx, "dailygrid:mainnet:v1" on mainnet).
 import * as c from "./core.mjs";
 
 const $ = (id) => document.getElementById(id);
-const STORE = "dailygrid:v1";
+c.useNet(c.netFromQuery(location.search));
+const STORE = c.storeKey("v1");
 let state = null; // { round, n, givens, cells, practice }
 
 function load() {
@@ -14,7 +16,7 @@ function query(path, data) {
   return c.rpcQuery(c.abciURL(path, data));
 }
 
-function draftKey(round) { return "dailygrid:draft:" + round; }
+function draftKey(round) { return c.storeKey("draft:" + round); }
 
 function buildGrid() {
   const { n, givens } = state;
@@ -101,7 +103,7 @@ async function onCommit() {
   const list = load().filter((x) => !(x.round === state.round && x.addr === addr));
   list.push({ round: state.round, addr, answer, salt, hash, at: Math.floor(Date.now() / 1000) });
   save(list);
-  localStorage.setItem("dailygrid:addr", addr);
+  localStorage.setItem(c.storeKey("addr"), addr);
   $("out-round").textContent = String(state.round);
   $("out-hash").textContent = hash;
   $("out-link").href = c.commitLink(hash);
@@ -180,7 +182,13 @@ async function renderBoard() {
   }
 }
 
+function labelNet() {
+  const n = c.NETS[c.NET];
+  for (const el of document.querySelectorAll("[data-net]")) el.textContent = n[el.dataset.net];
+}
+
 async function main() {
+  labelNet();
   const realm = c.GNOWEB + c.PKG.slice("gno.land".length);
   $("realm-link").href = realm;
   renderSaved();
@@ -205,13 +213,13 @@ async function main() {
     const nav = $("rounds");
     for (let j = 0; j <= k; j++) {
       const a = document.createElement("a");
-      a.href = j === k ? "./" : "?round=" + j;
+      a.href = c.pageLink(j === k ? null : j);
       a.textContent = j === k ? "today (" + k + ")" : String(j);
       if (j === p.round) a.className = "here";
       nav.appendChild(a);
     }
     if (pick.practice) $("commit").hidden = true;
-    $("addr").value = localStorage.getItem("dailygrid:addr") || "";
+    $("addr").value = localStorage.getItem(c.storeKey("addr")) || "";
     buildGrid();
     paint();
     $("play").hidden = false;
@@ -225,7 +233,7 @@ async function main() {
       paint();
     };
   } catch (e) {
-    $("status").textContent = "Could not load the round from the onyx RPC (" + e.message + "). The realm page still works: ";
+    $("status").textContent = "Could not load the round from the " + c.NETS[c.NET].label + " RPC (" + e.message + "). The realm page still works: ";
     const a = document.createElement("a");
     a.href = realm;
     a.textContent = "open it in gnoweb";

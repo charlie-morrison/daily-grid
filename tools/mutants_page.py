@@ -37,6 +37,19 @@ MUTANTS = [
     ("rpc: HTTP status ignored", 'if (!res.ok) throw new Error("RPC answered HTTP " + res.status);', ""),
     ("rpc: timeout 10 min", "export const RPC_TIMEOUT_MS = 20000;", "export const RPC_TIMEOUT_MS = 600000;"),
     ("commit fee too low", '''" -func Commit -args " + hash +\n    " -gas-fee 1000000ugnot''', '''" -func Commit -args " + hash +\n    " -gas-fee 10000ugnot'''),
+    ("net: mainnet chain id is onyx's", 'chainId: "gnoland-1"', 'chainId: "onyx-1"'),
+    ("net: mainnet rpc is onyx's", 'mainnet: { rpc: "https://rpc.gno.land"', 'mainnet: { rpc: "https://rpc.onyx.testnets.gno.land"'),
+    ("net: unknown ?net= passed through", "return m && hasNet(m[1]) ? m[1] : DEFAULT_NET;", "return m ? m[1] : DEFAULT_NET;"),
+    ("net: useNet keeps the RPC", "  RPC = NETS[name].rpc;\n", ""),
+    ("net: useNet keeps the chain id", "  CHAIN_ID = NETS[name].chainId;\n", ""),
+    ("net: useNet accepts any name", 'if (!hasNet(name)) throw new Error("unknown network " + name);', ""),
+    ("net: mainnet shares onyx storage", 'store: "mainnet:"', 'store: ""'),
+    ("net: round link drops the network", 'return "?round=" + k + (net ? "&" + net : "");', 'return "?round=" + k;'),
+    ("net: default is mainnet", 'export const DEFAULT_NET = "onyx";', 'export const DEFAULT_NET = "mainnet";'),
+    ("net: commit chain id fixed", '''GAS_WANTED + " -broadcast -chainid " + CHAIN_ID + " -remote " + RPC + ":443 " + key;\n}\n\nexport function gnokeyReveal''',
+     '''GAS_WANTED + " -broadcast -chainid onyx-1 -remote " + RPC + ":443 " + key;\n}\n\nexport function gnokeyReveal'''),
+    ("net: reveal chain id fixed", '''salt + "' -gas-fee 1000000ugnot -gas-wanted " + GAS_WANTED + " -broadcast -chainid " + CHAIN_ID''',
+     '''salt + "' -gas-fee 1000000ugnot -gas-wanted " + GAS_WANTED + " -broadcast -chainid onyx-1"'''),
 ]
 
 
