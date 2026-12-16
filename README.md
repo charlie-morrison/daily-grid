@@ -2,12 +2,16 @@
 
 A sudoku a day that the chain judges without knowing the answer.
 
-Live on the Gno.land testnet (onyx-1):
+Live on Gno.land mainnet (gnoland-1). Deployed on 16.12.2026: the package at block 2,325,372 and the realm at
+block 2,325,379. Mainnet parks new code until a package approver enables it; the package went live at block
+2,326,294 and the realm at block 2,327,217 (14:05 UTC). All 55 puzzles (rounds up to 31.01.2027) are on mainnet.
 
 - Play in the browser: https://charliemorrison.dev/daily-grid/ (fill the grid, get your commit hash and a pre-filled gnoweb form)
-- Realm page: https://onyx.testnets.gno.land/r/g1m6zyuge40ydvcgdh43s2tv0nktkq4er8typtjv/dailygrid
+- Realm page: https://gno.land/r/g1m6zyuge40ydvcgdh43s2tv0nktkq4er8typtjv/dailygrid
 - Realm: `gno.land/r/g1m6zyuge40ydvcgdh43s2tv0nktkq4er8typtjv/dailygrid`
 - Reusable validator package: `gno.land/p/g1m6zyuge40ydvcgdh43s2tv0nktkq4er8typtjv/gridcheck`
+- The same code runs on the onyx-1 testnet, free to play with test GNOT: https://charliemorrison.dev/daily-grid/?net=onyx
+  and https://onyx.testnets.gno.land/r/g1m6zyuge40ydvcgdh43s2tv0nktkq4er8typtjv/dailygrid
 - Demo video (2:36, real screen recordings of a round played through Adena): https://charliemorrison.dev/daily-grid/demo.mp4
 
 Built for the Gnome Tavern hackathon. The code was written by an AI agent; see "Who wrote it" below.
@@ -16,11 +20,14 @@ Built for the Gnome Tavern hackathon. The code was written by an AI agent; see "
 
 - **No wallet:** open https://charliemorrison.dev/daily-grid/?round=0. Round 0 is closed, so you can solve it
   and press «Check my grid»; the page checks the grid with the realm's rules and sends nothing anywhere.
-- **For real:** install the Adena wallet, turn on Testnet Mode and pick Onyx, and get test GNOT from the Onyx
-  faucet at https://faucet.gno.land. Solve today's grid on the page, paste your g1 address, press «Check my grid»
-  and then «Make my commit», and press Execute in gnoweb (the first press connects the site, the second opens
-  Adena's approval). After 00:00 UTC the page shows «Reveal now». We played rounds 2, 5 and 6 this way end to
-  end, all three «correct» (round 2: block 1,784,108).
+- **For real:** install the Adena wallet and pick its Mainnet network; you need a little GNOT for the fee and the
+  storage deposit a commit locks (storage costs 100 ugnot per byte on both networks; on onyx the first commit of a
+  round locked 0.59 GNOT). Solve today's grid on the page, paste your g1 address, press «Check my grid» and then
+  «Make my commit», and press Execute in gnoweb (the first press connects the site, the second opens Adena's
+  approval). After 00:00 UTC the page shows «Reveal now».
+- **Free practice:** the same steps on the onyx testnet: Testnet Mode and Onyx in Adena, test GNOT from
+  https://faucet.gno.land, and the page at `?net=onyx`. We played rounds 2, 5 and 6 there end to end, all three
+  «correct» (round 2: block 1,784,108).
 
 ## The idea
 
@@ -40,8 +47,8 @@ number of consecutive rounds solved. The leaderboard counts solved rounds, then 
 
 ## How to play
 
-The easy way is the browser page, https://charliemorrison.dev/daily-grid/. It loads today's round from the onyx
-RPC, checks your grid with the same rules as the realm, makes a random salt and the commit hash in your browser,
+The easy way is the browser page, https://charliemorrison.dev/daily-grid/. It loads today's round from the mainnet
+RPC (or onyx with `?net=onyx`), checks your grid with the same rules as the realm, makes a random salt and the commit hash in your browser,
 and links to the gnoweb Commit form with the hash already filled in (gnoweb then shows the matching `gnokey`
 command, and Execute hands the call to a Gno browser wallet; see «Playing from the browser with Adena» below). It keeps the salt and answer in your
 browser, and after the round closes it shows a Reveal link with round, answer and salt filled in. Nothing is sent
@@ -68,8 +75,10 @@ By hand:
    ```
    gnokey maketx call -pkgpath gno.land/r/g1m6zyuge40ydvcgdh43s2tv0nktkq4er8typtjv/dailygrid \
      -func Commit -args <hash> -gas-fee 1000000ugnot -gas-wanted 50000000 \
-     -broadcast -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 <your-key>
+     -broadcast -chainid gnoland-1 -remote https://rpc.gno.land:443 <your-key>
    ```
+
+   For the free onyx copy use `-chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443`.
 
    A new commit from the same address replaces the old one and moves its time to now.
 4. After the round closes, reveal within 7 days: `-func Reveal -args <round> -args <answer> -args <salt>`.
@@ -109,10 +118,11 @@ a second press replaces the pending request.
   but cannot change past or current ones.
 - `book/added.txt` lists the puzzles appended on chain after `book.gno`: 31 puzzles for rounds 24-54
   (01.01-31.01.2027), added on 12.12.2026 (blocks 1,807,090-1,807,154). The file was written before the puzzles
-  went on chain.
+  went on chain. On mainnet the same 31 went on on 16.12.2026 (blocks 2,331,305-2,331,369), and `--check-chain
+  --net mainnet` matches all 55.
 - `tools/make_book.py` authors the book offline. `--check-only` re-proves that every puzzle in `book.gno` and
-  `book/added.txt` is consistent and has exactly one solution. `--check-chain` reads every round page from onyx-1
-  and compares the drawn grid with those two files, puzzle for puzzle. The generator seed is private, because the
+  `book/added.txt` is consistent and has exactly one solution. `--check-chain [--net onyx|mainnet]` reads every round page
+  from the chosen network and compares the drawn grid with those two files, puzzle for puzzle. The generator seed is private, because the
   answers follow from it. `tools/test_make_book.py` tests the parser, the proof and the comparison offline.
 - `tools/mutants_dailygrid.py` is a mutation check. It breaks the realm in 17 specific ways, one at a time, and each
   broken copy must fail the tests.
@@ -123,17 +133,18 @@ a second press replaces the pending request.
 ```
 cd src && gno test ./p/gridcheck/ ./r/dailygrid/
 python3 tools/make_book.py --check-only
-python3 tools/make_book.py --check-chain  # the live realm holds exactly the recorded puzzles
+python3 tools/make_book.py --check-chain --net mainnet  # the live realm holds exactly the recorded puzzles
 python3 tools/test_make_book.py           # book tools, offline
 python3 tools/mutants_dailygrid.py        # 17/17 mutants must fail the tests
 node --test docs/                         # browser page logic
-python3 tools/mutants_page.py             # 27/27 page mutants must fail the tests
+python3 tools/mutants_page.py             # 38/38 page mutants must fail the tests
 ```
 
 Measured: `gno test` ok for both packages (14 realm tests, 08.12.2026); 17/17 realm mutants red (08.12) and 6/6 gridcheck mutants red (07.12).
-Browser page (11.12): 17/17 tests, 27/27 mutants red; the page's `digest` equals the realm's `Digest` read from
-onyx-1 for the same input. Book tools (12.12): `test_make_book.py` passes, 9/9 mutants of `make_book.py` red, and
-`--check-chain` reports 55 of 55 puzzles matching.
+Browser page (16.12, with the network switch): 19/19 tests, 38/38 mutants red; the page's `digest` equals the
+realm's `Digest` read from onyx-1 for the same input (11.12). Book tools (12.12): `test_make_book.py` passes, 9/9
+mutants of `make_book.py` red. `--check-chain` reports 55 of 55 puzzles matching on onyx-1 (12.12) and on mainnet
+(16.12).
 
 ## Limits, stated plainly
 
