@@ -8,7 +8,8 @@ package must not leak them either.
 
     python3 tools/make_book.py --count 24 --seed <private> [--check-only]
     python3 tools/make_book.py --extend 31          puzzles for the next rounds -> book/added.txt
-    python3 tools/make_book.py --check-chain        compare the live realm with book.gno + book/added.txt
+    python3 tools/make_book.py --check-chain [--net onyx|mainnet]
+                                                    compare the live realm with book.gno + book/added.txt
 
 The seed is private on purpose: the full grids (= answers) follow from it. It is not stored in this repo.
 `--extend` draws a fresh seed from the OS and never prints it.
@@ -18,7 +19,8 @@ one solution (exit 0), or names the first bad puzzle (exit 3).
 
 Puzzles after the seed book are appended on chain with AddPuzzle (author only); book/added.txt is their public
 record (round, size, givens), written BEFORE they go on chain. --check-chain reads every :round/<k> page from the
-onyx RPC, parses the drawn grid and compares it with the record: exit 0 = chain and record match puzzle for puzzle,
+RPC of the chosen network (--net onyx, the default, or mainnet), parses the drawn grid and compares it with the
+record: exit 0 = chain and record match puzzle for puzzle,
 3 = a puzzle differs or the chain has one the record lacks, 4 = the chain is missing some recorded puzzles
 (not added yet), 2 = the RPC did not answer.
 """
@@ -35,7 +37,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent.parent
 BOOK = HERE / "src" / "r" / "dailygrid" / "book.gno"
 ADDED = HERE / "book" / "added.txt"
-RPC = "https://rpc.onyx.testnets.gno.land"
+NETS = {"onyx": "https://rpc.onyx.testnets.gno.land", "mainnet": "https://rpc.gno.land"}
+RPC = NETS["onyx"]
 PKG = "gno.land/r/g1m6zyuge40ydvcgdh43s2tv0nktkq4er8typtjv/dailygrid"
 MIN_GIVENS = {6: 8, 9: 17}  # the realm's minGivens; AddPuzzle panics below it
 BOX = {6: (2, 3), 9: (3, 3)}
@@ -278,7 +281,10 @@ def main():
     ap.add_argument("--check-only", action="store_true")
     ap.add_argument("--extend", type=int, metavar="N")
     ap.add_argument("--check-chain", action="store_true")
+    ap.add_argument("--net", choices=sorted(NETS), default="onyx")
     a = ap.parse_args()
+    global RPC
+    RPC = NETS[a.net]
     pes = {n: peers(n) for n in BOX}
     if a.check_only:
         try:
