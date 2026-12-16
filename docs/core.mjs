@@ -12,7 +12,7 @@ export const NETS = {
   mainnet: { rpc: "https://rpc.gno.land", gnoweb: "https://gno.land", chainId: "gnoland-1",
     label: "Gno.land mainnet", adena: "Mainnet", store: "mainnet:" },
 };
-export const DEFAULT_NET = "onyx";
+export const DEFAULT_NET = "mainnet";
 export let NET = DEFAULT_NET;
 export let RPC = NETS[NET].rpc;
 export let GNOWEB = NETS[NET].gnoweb;

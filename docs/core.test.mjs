@@ -131,14 +131,19 @@ test("isAddress accepts g1 bech32 addresses only", () => {
   assert.ok(!c.isAddress("cosmos1q3c7khympcu9ududzgvc685hgst2yq4arxke0v"));
 });
 
-test("links open the gnoweb forms pre-filled; commands target onyx-1", () => {
+test("links open the gnoweb forms pre-filled; on onyx the commands target onyx-1", () => {
   const h = "ab".repeat(32);
-  assert.equal(c.commitLink(h),
-    "https://onyx.testnets.gno.land/r/g1m6zyuge40ydvcgdh43s2tv0nktkq4er8typtjv/dailygrid$help&func=Commit&hash=" + h);
-  const rl = c.revealLink(3, "12/34", "a+b/c");
-  assert.ok(rl.endsWith("$help&func=Reveal&answer=12%2F34&round=3&salt=a%2Bb%2Fc"), rl);
-  assert.match(c.gnokeyCommit(h, "me"), /-func Commit -args (ab){32} .*-chainid onyx-1 .* me$/);
-  assert.match(c.gnokeyReveal(3, "12/34", "s", "me"), /-func Reveal -args 3 -args 12\/34 -args 's' .* me$/);
+  try {
+    c.useNet("onyx");
+    assert.equal(c.commitLink(h),
+      "https://onyx.testnets.gno.land/r/g1m6zyuge40ydvcgdh43s2tv0nktkq4er8typtjv/dailygrid$help&func=Commit&hash=" + h);
+    const rl = c.revealLink(3, "12/34", "a+b/c");
+    assert.ok(rl.endsWith("$help&func=Reveal&answer=12%2F34&round=3&salt=a%2Bb%2Fc"), rl);
+    assert.match(c.gnokeyCommit(h, "me"), /-func Commit -args (ab){32} .*-chainid onyx-1 .* me$/);
+    assert.match(c.gnokeyReveal(3, "12/34", "s", "me"), /-func Reveal -args 3 -args 12\/34 -args 's' .* me$/);
+  } finally {
+    c.useNet(c.DEFAULT_NET);
+  }
 });
 
 test("commands ask for enough gas: a 9x9 reveal used 18.8M on onyx-1 (2026-12-10)", () => {
@@ -221,40 +226,43 @@ test("rpcQuery decodes a good answer, reports HTTP errors and gives up on a sile
   assert.ok(c.RPC_TIMEOUT_MS >= 5000 && c.RPC_TIMEOUT_MS <= 60000, "timeout is long enough for a slow node, short enough for a person");
 });
 
-test("network: ?net= picks a known network only, anything else is the default", () => {
-  assert.equal(c.DEFAULT_NET, "onyx");
-  assert.equal(c.netFromQuery(""), "onyx");
+test("network: ?net= picks a known network only, anything else is the default (mainnet)", () => {
+  assert.equal(c.DEFAULT_NET, "mainnet");
+  assert.equal(c.NET, "mainnet");
+  assert.equal(c.netFromQuery(""), "mainnet");
   assert.equal(c.netFromQuery("?net=mainnet"), "mainnet");
-  assert.equal(c.netFromQuery("?round=3&net=mainnet"), "mainnet");
+  assert.equal(c.netFromQuery("?round=3&net=onyx"), "onyx");
   assert.equal(c.netFromQuery("?net=onyx&round=3"), "onyx");
-  for (const bad of ["?net=Mainnet", "?net=main", "?net=mainnetx", "?xnet=mainnet&", "?net="]) {
-    assert.equal(c.netFromQuery(bad), "onyx", bad);
+  for (const bad of ["?net=Onyx", "?net=ony", "?net=onyxx", "?xnet=onyx&", "?net="]) {
+    assert.equal(c.netFromQuery(bad), "mainnet", bad);
   }
   assert.throws(() => c.useNet("testnet"), /unknown network/);
-  assert.equal(c.NET, "onyx");
+  assert.equal(c.NET, "mainnet");
 });
 
-test("network: mainnet switches RPC, gnoweb, chain id, storage keys and links; onyx keeps the old keys", () => {
-  try {
-    c.useNet("mainnet");
-    assert.equal(c.RPC, "https://rpc.gno.land");
-    assert.ok(c.abciURL("vm/qrender", c.PKG + ":").startsWith("https://rpc.gno.land/abci_query?"));
-    assert.ok(c.commitLink("ab").startsWith("https://gno.land/r/g1m6zyuge40ydvcgdh43s2tv0nktkq4er8typtjv/dailygrid$help"));
-    assert.match(c.gnokeyCommit("ab"), / -chainid gnoland-1 -remote https:\/\/rpc\.gno\.land:443 YOUR_KEY$/);
-    assert.match(c.gnokeyReveal(3, "a/b", "s"), / -chainid gnoland-1 -remote https:\/\/rpc\.gno\.land:443 YOUR_KEY$/);
-    assert.equal(c.storeKey("v1"), "dailygrid:mainnet:v1");
-    assert.equal(c.storeKey("draft:4"), "dailygrid:mainnet:draft:4");
-    assert.equal(c.pageLink(3), "?round=3&net=mainnet");
-    assert.equal(c.pageLink(null), "?net=mainnet");
-    assert.equal(c.roundFromQuery(c.pageLink(3), 9).round, 3);
-  } finally {
-    c.useNet("onyx");
-  }
-  assert.equal(c.RPC, "https://rpc.onyx.testnets.gno.land");
-  assert.ok(c.commitLink("ab").startsWith("https://onyx.testnets.gno.land/r/"));
-  assert.match(c.gnokeyCommit("ab"), / -chainid onyx-1 -remote https:\/\/rpc\.onyx\.testnets\.gno\.land:443 YOUR_KEY$/);
-  assert.equal(c.storeKey("v1"), "dailygrid:v1");
-  assert.equal(c.storeKey("addr"), "dailygrid:addr");
+test("network: mainnet (default) and onyx switch RPC, gnoweb, chain id, storage keys and links; onyx keeps the old keys", () => {
+  assert.equal(c.RPC, "https://rpc.gno.land");
+  assert.ok(c.abciURL("vm/qrender", c.PKG + ":").startsWith("https://rpc.gno.land/abci_query?"));
+  assert.ok(c.commitLink("ab").startsWith("https://gno.land/r/g1m6zyuge40ydvcgdh43s2tv0nktkq4er8typtjv/dailygrid$help"));
+  assert.match(c.gnokeyCommit("ab"), / -chainid gnoland-1 -remote https:\/\/rpc\.gno\.land:443 YOUR_KEY$/);
+  assert.match(c.gnokeyReveal(3, "a/b", "s"), / -chainid gnoland-1 -remote https:\/\/rpc\.gno\.land:443 YOUR_KEY$/);
+  assert.equal(c.storeKey("v1"), "dailygrid:mainnet:v1");
+  assert.equal(c.storeKey("draft:4"), "dailygrid:mainnet:draft:4");
   assert.equal(c.pageLink(3), "?round=3");
   assert.equal(c.pageLink(null), "./");
+  try {
+    c.useNet("onyx");
+    assert.equal(c.RPC, "https://rpc.onyx.testnets.gno.land");
+    assert.ok(c.commitLink("ab").startsWith("https://onyx.testnets.gno.land/r/"));
+    assert.match(c.gnokeyCommit("ab"), / -chainid onyx-1 -remote https:\/\/rpc\.onyx\.testnets\.gno\.land:443 YOUR_KEY$/);
+    assert.equal(c.storeKey("v1"), "dailygrid:v1");
+    assert.equal(c.storeKey("addr"), "dailygrid:addr");
+    assert.equal(c.pageLink(3), "?round=3&net=onyx");
+    assert.equal(c.pageLink(null), "?net=onyx");
+    assert.equal(c.roundFromQuery(c.pageLink(3), 9).round, 3);
+    assert.equal(c.netFromQuery(c.pageLink(3)), "onyx");
+  } finally {
+    c.useNet("mainnet");
+  }
+  assert.equal(c.RPC, "https://rpc.gno.land");
 });

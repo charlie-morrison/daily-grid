@@ -45,7 +45,7 @@ MUTANTS = [
     ("net: useNet accepts any name", 'if (!hasNet(name)) throw new Error("unknown network " + name);', ""),
     ("net: mainnet shares onyx storage", 'store: "mainnet:"', 'store: ""'),
     ("net: round link drops the network", 'return "?round=" + k + (net ? "&" + net : "");', 'return "?round=" + k;'),
-    ("net: default is mainnet", 'export const DEFAULT_NET = "onyx";', 'export const DEFAULT_NET = "mainnet";'),
+    ("net: default is onyx", 'export const DEFAULT_NET = "mainnet";', 'export const DEFAULT_NET = "onyx";'),
     ("net: commit chain id fixed", '''GAS_WANTED + " -broadcast -chainid " + CHAIN_ID + " -remote " + RPC + ":443 " + key;\n}\n\nexport function gnokeyReveal''',
      '''GAS_WANTED + " -broadcast -chainid onyx-1 -remote " + RPC + ":443 " + key;\n}\n\nexport function gnokeyReveal'''),
     ("net: reveal chain id fixed", '''salt + "' -gas-fee 1000000ugnot -gas-wanted " + GAS_WANTED + " -broadcast -chainid " + CHAIN_ID''',
