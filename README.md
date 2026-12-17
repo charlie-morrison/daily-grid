@@ -155,8 +155,9 @@ mutants of `make_book.py` red. `--check-chain` reports 55 of 55 puzzles matching
   (`g1m6zy…ptjv`) is blocked from committing. A separate test key that belongs to the author,
   `g1q3c7khympcu9ududzgvc685hgst2yq4arxke0v`, committed round 0 on 08.12.2026 and revealed it on 09.12 («correct»)
   to prove the commit-reveal loop on the live chain. On 09.12 it committed round 1 with a hash made by the browser
-  page, so the reveal on 10.12 checks the page against the realm. It is not a player, and any leaderboard row it
-  gets is ours.
+  page, so the reveal on 10.12 checks the page against the realm. On mainnet the same key committed round 8 on
+  16.12 (block 2,331,536) and revealed it on 17.12 (block 2,347,370, «correct», 13.6M gas). It is not a player,
+  and any leaderboard row it gets is ours.
 - Gas: on onyx-1 a commit used 9.5–10.2M gas and the reveal of a 9x9 grid used 18.8M (measured 10.12.2026), so
   ask for 50M. The fee stays 1 GNOT: the chain minimum is 1ugnot per 1,000 gas, so 50M gas needs only 0.05 GNOT.
 - Gas grows with the book. The puzzles sit in one slice, which the chain seems to load whole on every call. The
